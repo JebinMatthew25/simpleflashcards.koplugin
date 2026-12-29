@@ -1,0 +1,58 @@
+# Flashcards for KOReader
+
+Learn anything by heart with spaced repetition, right in KOReader.
+
+- **Add:** select text in any book → **Add to flashcards**. You get a card with a front
+  (the question; the book and chapter to start with) and a back (what you selected).
+- **Review:** Menu → Tools → Flashcards, or a gesture (Gesture manager → General →
+  *Flashcards: review*).
+  - Some words of the back are hidden on the front; more are hidden as you learn it.
+    Tap a gap for its first letter, tap again for the word.
+  - Tap the card to flip it, then swipe: ← Again · ↓ Hard · → Good · ↑ Easy.
+  - Hold a card to edit it, turn its gaps off (a plain question/answer card), start
+    it over or delete it.
+- **My cards:** every card, newest first, with search and a filter by deck. Tap one
+  to edit it.
+- The [FSRS](https://github.com/open-spaced-repetition/py-fsrs) algorithm decides when
+  a card comes back. New cards per day can be set in the menu.
+
+## Data
+
+`koreader/settings/flashcards/`:
+- `decks/<deck>.lua`: one file per deck, with its cards and their progress;
+- `stats.lua`: the days you studied (your streak) and settings.
+
+Cards from the Verse Cards plugin are moved over the first time, into the deck
+"Bible verses" (its own file is left as it was).
+
+## For other plugins
+
+Flashcards is generic; another plugin can feed it cards (Bible Companion does):
+
+```lua
+-- add cards from anywhere
+self.ui.flashcards:addCards({ { deck = "French", front = "the house", back = "la maison", gaps = false } })
+
+-- make the cards yourself when "Add to flashcards" is tapped in your kind of book:
+-- return true when you handled it, false to let Flashcards make a plain card
+function MyPlugin:flashcardFromSelection(pos0, pos1, add)
+    add({ { deck = "...", front = "...", back = "...", source = { plugin = "myplugin", ... }, key = "..." } })
+    return true
+end
+
+-- buttons in the menu of your cards (card.source.plugin == "myplugin");
+-- call leave() when the button opens something else (it closes the review)
+function MyPlugin:flashcardActions(card, leave)
+    return { { text = "Open source", callback = function() leave(); ... end } }
+end
+```
+
+A card spec: `deck`, `front`, `back`, `gaps` (default true), `small_numbers`, `source`
+(anything, for you), `key` (the same key in a deck is not added twice).
+
+## Tests
+
+    luajit tests/run.lua
+    python3 tests/fsrs_parity.py 5 800 > /tmp/h.json && luajit tests/fsrs_parity.lua /tmp/h.json
+
+MIT licence; the scheduler is a port of py-fsrs (MIT), see LICENSE.
