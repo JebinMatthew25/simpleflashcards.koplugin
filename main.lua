@@ -69,19 +69,18 @@ end
 -- Quick actions for SimpleUI (its public API): "Review" shows what is due and turns
 -- into a check mark, dimmed, once today's review is done; "My cards".
 function Flashcards:registerQuickActions()
-    local icons = "resources/icons/mdlight/"
     local function due() return #self:getStore():queue() end
     -- "Done ✓" is its own state (a variant), with its own icon in SimpleUI's settings
     Page.registerQuickAction{
-        id = "simpleflashcards_review", label = _("Review"), icon = icons .. "book.opened.svg", kind = "dialog",
+        id = "simpleflashcards_review", label = _("Review"), icon = "nerd:E7BD", kind = "dialog", -- an open book (Nerd Font)
         get_label = function() return T(_("Review %1"), due()) end,
-        variant = { id = "simpleflashcards_review_done", label = _("Done ✓"), icon = icons .. "check.svg",
+        variant = { id = "simpleflashcards_review_done", label = _("Done ✓"), icon = "nerd:E82B", -- a check
             is_shown = function() return due() == 0 end },
         is_active = function() return due() > 0 end,
         execute = function() self:review() end,
     }
     Page.registerQuickAction{
-        id = "simpleflashcards_cards", label = _("My cards"), icon = icons .. "bookmark.svg", kind = "dialog",
+        id = "simpleflashcards_cards", label = _("My cards"), icon = "nerd:ED37", kind = "dialog", -- cards (Nerd Font)
         execute = function() self:browse() end,
     }
 end

@@ -140,7 +140,7 @@ function M.registerActions(register_qa)
         category = "none", event = "SyncMyDataNow", title = _("Sync my data (cards, reflections, songs)"), general = true })
     require("ui/uimanager"):nextTick(function()
         register_qa{ id = "sync_my_data", label = _("Sync"), kind = "dialog",
-            icon = "resources/icons/mdlight/cre.render.reload.svg", execute = M.all }
+            icon = "nerd:EBE5", execute = M.all } -- sync arrows (Nerd Font)
     end)
 end
 
