@@ -133,16 +133,14 @@ function M.all()
     return true
 end
 
-function M.registerActions()
+-- register_qa: the plugin's Page.registerQuickAction (the Sync quick action for SimpleUI)
+function M.registerActions(register_qa)
     local _ = require("gettext")
     require("dispatcher"):registerAction("sync_my_data", {
         category = "none", event = "SyncMyDataNow", title = _("Sync my data (cards, reflections, songs)"), general = true })
     require("ui/uimanager"):nextTick(function()
-        local ok, QA = pcall(require, "features/sui_quickactions")
-        if ok and QA and QA.register then
-            QA.register{ id = "sync_my_data", label = _("Sync"), kind = "dialog",
-                icon = "resources/icons/mdlight/cre.render.reload.svg", execute = M.all }
-        end
+        register_qa{ id = "sync_my_data", label = _("Sync"), kind = "dialog",
+            icon = "resources/icons/mdlight/cre.render.reload.svg", execute = M.all }
     end)
 end
 

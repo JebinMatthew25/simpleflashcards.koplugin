@@ -55,7 +55,7 @@ function Flashcards:init()
     Dispatcher:registerAction("simpleflashcards_browse", {
         category = "none", event = "SimpleFlashcardsBrowse", title = _("Simple Flashcards: my cards"), general = true,
     })
-    Sync.registerActions()
+    Sync.registerActions(Page.registerQuickAction)
     Page.passMenuActions(self.ui) -- (our actions from SimpleUI's Launcher in the drop-down)
     self.ui.menu:registerToMainMenu(self)
     UIManager:nextTick(function() self:registerQuickActions() end)
@@ -69,18 +69,18 @@ end
 -- Quick actions for SimpleUI (its public API): "Review" shows what is due and turns
 -- into a check mark, dimmed, once today's review is done; "My cards".
 function Flashcards:registerQuickActions()
-    local ok, QA = pcall(require, "features/sui_quickactions")
-    if not (ok and QA and QA.register) then return end
     local icons = "resources/icons/mdlight/"
     local function due() return #self:getStore():queue() end
-    QA.register{
+    -- "Done ✓" is its own state (a variant), with its own icon in SimpleUI's settings
+    Page.registerQuickAction{
         id = "simpleflashcards_review", label = _("Review"), icon = icons .. "book.opened.svg", kind = "dialog",
-        get_label = function() local n = due(); return n > 0 and T(_("Review %1"), n) or _("Done ✓") end,
-        get_icon = function() return icons .. (due() > 0 and "book.opened.svg" or "check.svg") end,
+        get_label = function() return T(_("Review %1"), due()) end,
+        variant = { id = "simpleflashcards_review_done", label = _("Done ✓"), icon = icons .. "check.svg",
+            is_shown = function() return due() == 0 end },
         is_active = function() return due() > 0 end,
         execute = function() self:review() end,
     }
-    QA.register{
+    Page.registerQuickAction{
         id = "simpleflashcards_cards", label = _("My cards"), icon = icons .. "bookmark.svg", kind = "dialog",
         execute = function() self:browse() end,
     }

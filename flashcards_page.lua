@@ -20,6 +20,7 @@ arrows). The same file is in each of the plugins, so each works on its own.
 
     Page.passActions(widget, ui): the same for any other window of ours.
     Page.passMenuActions(ui): the same for KOReader's menu (call once, at start).
+    Page.registerQuickAction(desc): a quick action for SimpleUI, its icon editable there.
 --]]--
 
 local Blitbuffer = require("ffi/blitbuffer")
@@ -119,6 +120,33 @@ local Page = InputContainer:extend{
 }
 Page.passActions = passActions
 Page.passMenuActions = passMenuActions
+
+-- A quick action for SimpleUI (its public API), also listed in its Style → Quick Actions
+-- Icons, so its icon can be changed (SimpleUI lists only its own and yours there, but
+-- shows a changed icon for any). desc as QA.register takes it; a variant (a second
+-- state, e.g. "Done ✓") gets its own icon. Does nothing without SimpleUI.
+function Page.registerQuickAction(desc)
+    local ok, QA = pcall(require, "features/sui_quickactions")
+    if not (ok and QA and QA.register) then return end
+    QA.register(desc)
+    if type(QA.defaultIconSlots) ~= "function" then return end
+    if not QA._plugin_icon_slots then -- (once, for all the plugins that do this)
+        QA._plugin_icon_slots = {}
+        local slots = QA.defaultIconSlots
+        QA.defaultIconSlots = function()
+            local out, seen = slots(), {}
+            for _i, s in ipairs(out) do seen[s.id] = true end
+            for _i, s in ipairs(QA._plugin_icon_slots) do if not seen[s.id] then out[#out + 1] = s end end
+            return out
+        end
+    end
+    local function add(id, title, icon)
+        for _i, s in ipairs(QA._plugin_icon_slots) do if s.id == id then return end end
+        table.insert(QA._plugin_icon_slots, { id = id, title = title, icon = icon })
+    end
+    add(desc.id, desc.label, desc.icon)
+    if desc.variant then add(desc.variant.id, desc.variant.label, desc.variant.icon) end
+end
 
 function Page:init()
     passActions(self, self.ui)
