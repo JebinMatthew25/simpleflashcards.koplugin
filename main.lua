@@ -50,11 +50,32 @@ function Flashcards:init()
         category = "none", event = "FlashcardsBrowse", title = _("Flashcards: my cards"), general = true,
     })
     self.ui.menu:registerToMainMenu(self)
+    UIManager:nextTick(function() self:registerQuickActions() end)
     if self.ui.highlight then
         self.ui.highlight:addToHighlightDialog("12_add_flashcard", function(this)
             return { text = _("Add to flashcards"), callback = function() self:addFromHighlight(this) end }
         end)
     end
+end
+
+-- Quick actions for SimpleUI (its public API): "Review" shows what is due and turns
+-- into a check mark, dimmed, once today's review is done; "My cards".
+function Flashcards:registerQuickActions()
+    local ok, QA = pcall(require, "features/sui_quickactions")
+    if not (ok and QA and QA.register) then return end
+    local icons = "resources/icons/mdlight/"
+    local function due() return #self:getStore():queue() end
+    QA.register{
+        id = "flashcards_review", label = _("Review"), icon = icons .. "book.opened.svg", kind = "dialog",
+        get_label = function() local n = due(); return n > 0 and T(_("Review %1"), n) or _("Done ✓") end,
+        get_icon = function() return icons .. (due() > 0 and "book.opened.svg" or "check.svg") end,
+        is_active = function() return due() > 0 end,
+        execute = function() self:review() end,
+    }
+    QA.register{
+        id = "flashcards_cards", label = _("My cards"), icon = icons .. "bookmark.svg", kind = "dialog",
+        execute = function() self:browse() end,
+    }
 end
 
 function Flashcards:onFlashcardsReview() self:review(); return true end
@@ -231,9 +252,11 @@ function Flashcards:review(deck)
     UIManager:show(ReviewScreen:new{ plugin = self, deck = deck })
 end
 
--- My cards: every card (of one deck, matching a search), newest first; tap for its menu
+-- My cards: the review on top, then every card (of a deck, matching a search), newest
+-- first. The menu icon at the top left: Search, the deck, the view (List or Expanded).
 function Flashcards:browse(deck, search)
     local store = self:getStore()
+    local view = G_reader_settings:readSetting("flashcards_cards_view") or "list"
     local now = os.time()
     local s = store:scheduler()
     local cards = {}
@@ -242,49 +265,77 @@ function Flashcards:browse(deck, search)
         if not search or hay:find(search:lower(), 1, true) then cards[#cards + 1] = c end
     end
     table.sort(cards, function(a, b) return (a.added or 0) > (b.added or 0) end)
-    local items = {
-        { text = search and T(_("Search: %1"), search) or _("Search…"), callback = function()
-            local input
-            input = InputDialog:new{ title = _("Search cards"), input = search or "",
-                buttons = { {
-                    { text = _("All"), id = "close", callback = function() UIManager:close(input); self:refreshBrowse(deck, nil) end },
-                    { text = _("Search"), is_enter_default = true, callback = function()
-                        local q = input:getInputText(); UIManager:close(input); self:refreshBrowse(deck, q ~= "" and q or nil)
-                    end },
-                } } }
-            UIManager:show(input); input:onShowKeyboard()
-        end },
-        { text = deck and T(_("Deck: %1"), deck) or _("Deck: all"), callback = function()
-            local dialog
-            local rows = { { { text = _("All decks"), callback = function() UIManager:close(dialog); self:refreshBrowse(nil, search) end } } }
-            for _i, name in ipairs(store:deckNames()) do
-                rows[#rows + 1] = { { text = name, callback = function() UIManager:close(dialog); self:refreshBrowse(name, search) end } }
-            end
-            dialog = ButtonDialog:new{ title = _("Show cards of"), buttons = rows }
-            UIManager:show(dialog)
-        end },
-    }
+    local function reopen() self:refreshBrowse(deck, search) end
+    -- the review, first
+    local due = #store:queue(deck)
+    local review
+    if due > 0 then
+        review = { text = T(_("▶  Review · %1 due"), due), bold = true }
+    else
+        local soon = store:nextLearningDue(deck)
+        review = { text = soon and T(_("All reviewed ✓ · more in %1"), Store.span(soon - now)) or _("All reviewed ✓"), bold = true }
+    end
+    review.callback = function() UIManager:close(self.browse_menu); self:review(deck) end
+    local items = { review }
     for _i, c in ipairs(cards) do
         local status
         if Store.is_new(c) then status = _("new")
         elseif c.due <= now then status = _("due")
         else status = T(_("in %1 · %2%"), Store.span(c.due - now), math.floor(s:retrievability(c, now) * 100 + 0.5)) end
         items[#items + 1] = {
-            text = c.front .. "  ·  " .. preview(c.back, 60),
+            text = view == "expanded" and (c.front .. "\n" .. (c.back or "")) or (c.front .. "  ·  " .. preview(c.back, 60)),
             mandatory = status,
             callback = function() self:cardMenu(c, function(change)
-                if change == "leave" then UIManager:close(self.browse_menu) else self:refreshBrowse(deck, search) end
+                if change == "leave" then UIManager:close(self.browse_menu) else reopen() end
             end) end,
         }
     end
-    self.browse_menu = Menu:new{
-        title = T(_("My cards (%1)"), #cards),
-        item_table = items,
-        is_borderless = true, is_popout = false, covers_fullscreen = true,
+    local title = T(_("My cards (%1)"), #cards)
+    if deck then title = deck .. " · " .. title end
+    if search then title = "“" .. search .. "” · " .. title end
+    local menu
+    menu = Menu:new{
+        title = title, item_table = items,
+        is_borderless = true, is_popout = false, covers_fullscreen = true, title_bar_fm_style = true,
+        title_bar_left_icon = "appbar.menu",
+        single_line = view ~= "expanded",
+        items_max_lines = view == "expanded" and 6 or nil,
+        multilines_show_more_text = view == "expanded" or nil,
         width = Screen:getWidth(), height = Screen:getHeight(),
-        single_line = true,
+        close_callback = function() UIManager:close(menu); self.browse_menu = nil end,
     }
-    UIManager:show(self.browse_menu)
+    function menu.onLeftButtonTap()
+        local dialog
+        local function close_then(fn) return function() UIManager:close(dialog); fn() end end
+        local top = { { text = _("Search…"), callback = close_then(function()
+            local input
+            input = InputDialog:new{ title = _("Search cards"), input = search or "",
+                buttons = { {
+                    { text = _("Cancel"), id = "close", callback = function() UIManager:close(input) end },
+                    { text = _("Search"), is_enter_default = true, callback = function()
+                        local q = input:getInputText(); UIManager:close(input); self:refreshBrowse(deck, q ~= "" and q or nil)
+                    end },
+                } } }
+            UIManager:show(input); input:onShowKeyboard()
+        end) } }
+        if search then top[#top + 1] = { text = _("Show all"), callback = close_then(function() self:refreshBrowse(deck, nil) end) } end
+        local decks = { { text = (deck and "" or "✓ ") .. _("All decks"), callback = close_then(function() self:refreshBrowse(nil, search) end) } }
+        for _i, name in ipairs(store:deckNames()) do
+            decks[#decks + 1] = { text = (deck == name and "✓ " or "") .. name, callback = close_then(function() self:refreshBrowse(name, search) end) }
+        end
+        local views = {}
+        for _i, v in ipairs({ { "list", _("List") }, { "expanded", _("Expanded") } }) do
+            views[#views + 1] = { text = (view == v[1] and "✓ " or "") .. v[2], callback = close_then(function()
+                G_reader_settings:saveSetting("flashcards_cards_view", v[1]); reopen()
+            end) }
+        end
+        local rows = { top, views }
+        for i = 1, #decks, 2 do rows[#rows + 1] = { decks[i], decks[i + 1] } end
+        dialog = ButtonDialog:new{ buttons = rows }
+        UIManager:show(dialog)
+    end
+    self.browse_menu = menu
+    UIManager:show(menu)
 end
 
 function Flashcards:refreshBrowse(deck, search)

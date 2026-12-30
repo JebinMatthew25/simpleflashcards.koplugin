@@ -482,6 +482,9 @@ end
 -- however the review closes: the cards now being learned become SimpleUI's quotes
 function ReviewScreen:onCloseWidget()
     self.plugin:writeQuotes()
+    -- SimpleUI's home screen (its Review button, Today) shows what changed
+    local Home = package.loaded["screens/sui_homescreen"]
+    if Home and Home.refreshNow then UIManager:nextTick(function() pcall(Home.refreshNow) end) end
 end
 
 function ReviewScreen:onClose()
