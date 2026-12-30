@@ -319,7 +319,8 @@ function Flashcards:browse(deck, search)
             UIManager:close(self.browse_menu); self.browse_menu = nil
             if due > 0 then self:review(deck) else self:practice(deck) end
         end } },
-        chips = { { id = "list", text = _("List") }, { id = "expanded", text = _("Expanded") } }, chip = view,
+        chips = { { id = "list", text = _("List"), icon = self.path .. "/icons/list.svg" },
+            { id = "expanded", text = _("Expanded"), icon = self.path .. "/icons/expanded.svg" } }, chip = view,
         on_chip = function(id) G_reader_settings:saveSetting("simpleflashcards_cards_view", id); reopen() end,
         more_chips = #decks > 2 and { { chips = decks, chip = deck or "",
             on_chip = function(id) self:refreshBrowse(id ~= "" and id or nil, search) end } } or nil,

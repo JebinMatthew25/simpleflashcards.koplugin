@@ -7,7 +7,9 @@ arrows). The same file is in each of the plugins, so each works on its own.
         title = "Reflections",
         search = "grace" or nil, on_search = function(text or nil) end,
         actions = { { text = "Export", callback = function() end }, … },
-        chips = { { id = "list", text = "List" }, … }, chip = "list", on_chip = function(id) end,
+        chips = { { id = "list", text = "List", icon = "/path/list.svg" }, … }, chip = "list",
+        on_chip = function(id) end,             -- a chip with an icon shows its text only when selected
+        chips_right = { text = "A–Z", icon = nil, callback = function() end },  -- at the end of the row (optional)
         more_chips = { { chips = …, chip = …, on_chip = … }, … },   -- more rows (optional)
         items = { { text, mandatory, bold, dim, callback }, … },   -- as Menu items
         expanded = false,                                           -- several lines per item
@@ -43,12 +45,19 @@ local function tappable(widget, w, h, callback)
     return t
 end
 
--- a rounded chip: filled when selected
-local function chip(text, selected, callback)
+-- a rounded chip: filled when selected; with an icon, its text shows only when selected
+local function chip(text, selected, callback, icon)
+    if icon and not text then text = " " end
     local face = Font:getFace("cfont", 16)
     local label = TextWidget:new{ text = text, face = face, bold = selected,
         fgcolor = selected and Blitbuffer.COLOR_WHITE or Blitbuffer.COLOR_BLACK }
-    local pad_h, pad_v = Screen:scaleBySize(14), Screen:scaleBySize(6)
+    if icon then
+        local size = label:getSize().h
+        local glyph = IconWidget:new{ file = icon, width = size, height = size, invert = selected }
+        label = selected and HorizontalGroup:new{ align = "center", glyph, HorizontalSpan:new{ width = Screen:scaleBySize(6) }, label }
+            or glyph
+    end
+    local pad_h, pad_v = Screen:scaleBySize(11), Screen:scaleBySize(6)
     local frame = FrameContainer:new{
         bordersize = Screen:scaleBySize(1), radius = Screen:scaleBySize(16),
         padding = 0, padding_left = pad_h, padding_right = pad_h, padding_top = pad_v, padding_bottom = pad_v,
@@ -60,7 +69,7 @@ end
 
 local Page = InputContainer:extend{
     title = nil, search = nil, on_search = nil,
-    actions = nil, chips = nil, chip = nil, on_chip = nil, more_chips = nil,
+    actions = nil, chips = nil, chip = nil, on_chip = nil, chips_right = nil, more_chips = nil,
     items = nil, expanded = false,
 }
 
@@ -116,17 +125,24 @@ function Page:init()
     local head = VerticalGroup:new{ align = "left", title_bar,
         HorizontalGroup:new{ HorizontalSpan:new{ width = pad }, top }, VerticalSpan:new{ width = gap } }
     -- rows of chips: the view (with "Clear search" while searching), then any more
-    local rows = { { chips = self.chips, chip = self.chip, on_chip = self.on_chip, search = true } }
+    local rows = { { chips = self.chips, chip = self.chip, on_chip = self.on_chip, search = true, right = self.chips_right } }
     for _i, r in ipairs(self.more_chips or {}) do rows[#rows + 1] = r end
     for _i, r in ipairs(rows) do
         local group = HorizontalGroup:new{ align = "center" }
         for _i, c in ipairs(r.chips or {}) do
             if #group > 0 then table.insert(group, HorizontalSpan:new{ width = gap }) end
-            table.insert(group, chip(c.text, c.id == r.chip, function() if r.on_chip and c.id ~= r.chip then r.on_chip(c.id) end end))
+            table.insert(group, chip(c.text, c.id == r.chip, function() if r.on_chip and c.id ~= r.chip then r.on_chip(c.id) end end, c.icon))
         end
         if r.search and self.search then
             if #group > 0 then table.insert(group, HorizontalSpan:new{ width = gap }) end
             table.insert(group, chip("✕ " .. _("Clear search"), false, function() self.on_search(nil) end))
+        end
+        if r.right then -- pushed to the end of the row
+            local right = chip(r.right.text, false, r.right.callback, r.right.icon)
+            local space = inner - group:getSize().w - right:getSize().w
+            table.insert(group, HorizontalSpan:new{ width = math.max(gap, space) })
+            table.insert(group, right)
+            group:resetLayout() -- (measured above)
         end
         if #group > 0 then
             table.insert(head, HorizontalGroup:new{ HorizontalSpan:new{ width = pad }, group })
