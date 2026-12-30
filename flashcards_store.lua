@@ -204,7 +204,7 @@ function M:add(spec)
     local card = FSRS.new_card(now)
     for _, k in ipairs({ "front", "back", "gaps", "small_numbers", "source", "key" }) do card[k] = spec[k] end
     if card.gaps == nil then card.gaps = true end
-    card.id, card.deck, card.added = self:newId(), name, now
+    card.id, card.deck, card.added, card.updated = self:newId(), name, now, now
     card.reviews, card.lapses = 0, 0
     deck.cards[#deck.cards + 1] = card
     self:saveDeck(name)
@@ -218,6 +218,7 @@ function M:update(id, fields)
     for _, k in ipairs({ "front", "back", "gaps", "small_numbers" }) do
         if fields[k] ~= nil then card[k] = fields[k] end
     end
+    card.updated = self.clock()
     if fields.deck and fields.deck ~= card.deck then
         table.remove(deck.cards, i)
         self:saveDeck(card.deck)
@@ -246,10 +247,56 @@ function M:reset(id)
     for _, k in ipairs({ "id", "deck", "front", "back", "gaps", "small_numbers", "source", "key", "added" }) do
         fresh[k] = card[k]
     end
-    fresh.reviews, fresh.lapses = 0, 0
+    fresh.reviews, fresh.lapses, fresh.updated = 0, 0, self.clock()
     deck.cards[i] = fresh
     self:saveDeck(card.deck)
     return fresh
+end
+
+-- ---------------------------------------------------------------- sync
+
+-- for flashcards_sync: every card by id, and the days studied
+function M:syncData()
+    local records = {}
+    for _, c in ipairs(self:cards()) do
+        c.updated = c.updated or math.max(c.added or 0, c.last_review or 0)
+        records[c.id] = c
+    end
+    return { records = records, days = self.days }
+end
+
+-- a day studied on two devices: the larger counts of the two
+function M.mergeDays(a, b)
+    local out = {}
+    for _, t in ipairs({ a or {}, b or {} }) do
+        for key, d in pairs(t) do
+            local o = out[key] or { reviews = 0, new = 0 }
+            o.reviews, o.new = math.max(o.reviews, d.reviews or 0), math.max(o.new, d.new or 0)
+            out[key] = o
+        end
+    end
+    return out
+end
+
+-- take synced data: the cards (in their decks, oldest first) and the days
+function M:applySyncData(data)
+    local decks = {}
+    for _, c in pairs(data.records or {}) do
+        local slug = M.slug(c.deck or "Cards")
+        decks[slug] = decks[slug] or { name = c.deck or "Cards", cards = {} }
+        table.insert(decks[slug].cards, c)
+    end
+    local old = self.decks
+    self.decks = decks
+    for slug, d in pairs(decks) do
+        table.sort(d.cards, function(x, y) return (x.added or 0) < (y.added or 0) end)
+        self:saveDeck(d.name)
+    end
+    for slug, d in pairs(old) do
+        if not decks[slug] then os.remove(self.dir .. "/decks/" .. slug .. ".lua") end
+    end
+    if data.days then self.days = data.days end
+    self:saveStats()
 end
 
 -- ---------------------------------------------------------------- studying
@@ -312,7 +359,7 @@ function M:grade(card, rating)
     local was_new, was_review = M.is_new(card), card.state == FSRS.REVIEW
     local updated = self:scheduler():review(card, rating, now)
     for _, k in ipairs({ "state", "step", "stability", "difficulty", "due", "last_review" }) do card[k] = updated[k] end
-    card.reviews = (card.reviews or 0) + 1
+    card.reviews, card.updated = (card.reviews or 0) + 1, now
     if rating == FSRS.AGAIN and was_review then card.lapses = (card.lapses or 0) + 1 end
     local key = M.day_key(now)
     local d = self.days[key] or { reviews = 0, new = 0 }

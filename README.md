@@ -39,6 +39,19 @@ which finds this plugin on GitHub and offers each new release.
 - `stats.lua`: the days you studied (your streak) and settings.
 
 
+## Cloud sync
+
+Your cards and their progress can be synced between devices (a Kindle and a phone, say) through
+KOReader's own cloud sync, the one Statistics uses: a WebDAV or Dropbox folder.
+
+1. Add the service once in Cloud storage (Menu → Tools → Cloud storage → Add service).
+2. In the Simple Flashcards menu, **Cloud sync** → choose the same folder on each device.
+3. **Sync now**, or **Sync** (a SimpleUI quick action, or a gesture: “Sync my data”).
+
+The folder is shared by Simple Flashcards, Bible Companion and Christian Songs, and
+**Sync** syncs all three. Each keeps its own file there (`simpleflashcards.lua`). Changes are merged
+item by item: the newer edit wins, and what you delete on one device goes on the others.
+
 ## For other plugins
 
 Simple Flashcards is generic; another plugin can feed it cards (Bible Companion does):

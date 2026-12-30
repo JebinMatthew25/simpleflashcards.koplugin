@@ -69,6 +69,32 @@ check(#round == #s2:cards() and n == #round, "practice: every card once", #round
 check(#s2:practice("Bible verses") == #s2:cards("Bible verses"), "practice: one deck")
 check(io.open(dir .. "/stats.lua"):read("*a") == before, "practice saves nothing")
 
+-- sync: record merge against the last agreed copy
+local Sync = require("flashcards_sync")
+local function rec(t) return { updated = t } end
+local m = Sync.merge(
+    { a = rec(5), b = rec(1), c = rec(9), e = rec(2) },   -- mine
+    { a = rec(7), b = rec(1), d = rec(3), f = rec(8) },   -- theirs
+    { a = rec(1), b = rec(1), c = rec(1), e = rec(2), f = rec(4) }) -- base
+check(m.a.updated == 7, "sync: the newer edit wins")
+check(m.b and m.d, "sync: kept, and new there")
+check(m.c, "sync: deleted there but edited here since: kept")
+check(m.e == nil, "sync: deleted there: gone here")
+check(m.f, "sync: deleted here but edited there since: kept")
+check(Sync.merge({ x = rec(1) }, {}, { x = rec(1) }).x == nil, "sync: deleted there (server copy without it)")
+check(Sync.merge({ x = rec(1) }, nil, { x = rec(1) }).x, "sync: nothing on the server: everything kept")
+local days = Store.mergeDays({ ["2026-12-01"] = { reviews = 3, new = 1 } }, { ["2026-12-01"] = { reviews = 5, new = 0 }, ["2026-12-02"] = { reviews = 1, new = 1 } })
+check(days["2026-12-01"].reviews == 5 and days["2026-12-01"].new == 1 and days["2026-12-02"], "sync: days merged")
+-- a round trip through the store: another device's data replaces the decks
+local data = s2:syncData()
+local n0 = 0; for _k in pairs(data.records) do n0 = n0 + 1 end
+check(n0 == #s2:cards() and next(data.records) and data.records[next(data.records)].updated, "sync: every card, stamped", n0)
+local one = s2:cards()[1]
+data.records[one.id] = nil
+s2:applySyncData(data)
+local s3 = Store.open(dir, opts)
+check(#s3:cards() == n0 - 1 and not s3:get(one.id), "sync: applied and saved", #s3:cards())
+
 os.execute("rm -rf '" .. dir .. "'")
 print(string.format("%d checks, %s", checks, failures == 0 and "all passed" or (failures .. " failed")))
 os.exit(failures == 0 and 0 or 1)

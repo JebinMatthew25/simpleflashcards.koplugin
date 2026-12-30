@@ -13,6 +13,7 @@ For other plugins (Bible Companion uses this):
   * self.ui.simpleflashcards:addCards(specs) adds cards from anywhere.
 
 Data: koreader/settings/simpleflashcards/ (decks/*.lua, stats.lua). See flashcards_store.lua.
+Cloud sync (KOReader's own, see flashcards_sync.lua): simpleflashcards.lua in the cloud folder.
 --]]--
 
 local ButtonDialog = require("ui/widget/buttondialog")
@@ -36,6 +37,7 @@ local Screen = Device.screen
 local Page = require("flashcards_page")
 local ReviewScreen = require("flashcards_review")
 local Store = require("flashcards_store")
+local Sync = require("flashcards_sync")
 
 local Flashcards = WidgetContainer:extend{
     name = "simpleflashcards",
@@ -50,6 +52,7 @@ function Flashcards:init()
     Dispatcher:registerAction("simpleflashcards_browse", {
         category = "none", event = "SimpleFlashcardsBrowse", title = _("Simple Flashcards: my cards"), general = true,
     })
+    Sync.registerActions()
     self.ui.menu:registerToMainMenu(self)
     UIManager:nextTick(function() self:registerQuickActions() end)
     if self.ui.highlight then
@@ -81,6 +84,19 @@ end
 
 function Flashcards:onSimpleFlashcardsReview() self:review(); return true end
 function Flashcards:onSimpleFlashcardsBrowse() self:browse(); return true end
+function Flashcards:onSyncMyDataNow() return Sync.all() end
+function Flashcards:onSyncMyData() self:sync() end
+
+-- the cards and the days studied, merged with the cloud folder's copy
+function Flashcards:sync()
+    local store = self:getStore()
+    Sync.sync{
+        ui = self.ui, file = self.dir .. "/cloud/simpleflashcards.lua",
+        export = function() return store:syncData() end,
+        more = function(mine, theirs, out) out.days = Store.mergeDays(mine.days, theirs.days) end,
+        import = function(data) store:applySyncData(data) end,
+    }
+end
 
 -- ---------------------------------------------------------------- storage
 
@@ -346,6 +362,8 @@ function Flashcards:addToMainMenu(menu_items)
                     })
                 end,
             }
+            for _i, item in ipairs(Sync.menuItems(self.ui, function() self:sync() end)) do items[#items + 1] = item end
+            items[#items].separator = true
             items[#items + 1] = {
                 text = _("About"), keep_menu_open = true,
                 callback = function()
