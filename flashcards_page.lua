@@ -11,6 +11,8 @@ arrows). The same file is in each of the plugins, so each works on its own.
         on_chip = function(id) end,             -- a chip with an icon shows its text only when selected
         chips_right = { text = "A–Z", icon = nil, callback = function() end },  -- at the end of the row (optional)
         more_chips = { { chips = …, chip = …, on_chip = … }, … },   -- more rows (optional)
+        -- a chip { …, always = true } answers a tap even when selected (a "‹ back" chip)
+        on_back = function() end,  -- the Back key: this instead of closing the page (optional)
         items = { { text, mandatory, bold, dim, callback }, … },   -- as Menu items
         expanded = false,                                           -- several lines per item
     }
@@ -69,7 +71,7 @@ end
 
 local Page = InputContainer:extend{
     title = nil, search = nil, on_search = nil,
-    actions = nil, chips = nil, chip = nil, on_chip = nil, chips_right = nil, more_chips = nil,
+    actions = nil, chips = nil, chip = nil, on_chip = nil, chips_right = nil, more_chips = nil, on_back = nil,
     items = nil, expanded = false,
 }
 
@@ -77,7 +79,7 @@ function Page:init()
     local sw, sh = Screen:getWidth(), Screen:getHeight()
     self.dimen = Geom:new{ x = 0, y = 0, w = sw, h = sh }
     self.covers_fullscreen = true
-    if Device:hasKeys() then self.key_events = { Close = { { Device.input.group.Back } } } end
+    if Device:hasKeys() then self.key_events = { Back = { { Device.input.group.Back } } } end
     local pad, gap = Screen:scaleBySize(14), Screen:scaleBySize(8)
     local inner = sw - 2 * pad
 
@@ -131,7 +133,9 @@ function Page:init()
         local group = HorizontalGroup:new{ align = "center" }
         for _i, c in ipairs(r.chips or {}) do
             if #group > 0 then table.insert(group, HorizontalSpan:new{ width = gap }) end
-            table.insert(group, chip(c.text, c.id == r.chip, function() if r.on_chip and c.id ~= r.chip then r.on_chip(c.id) end end, c.icon))
+            table.insert(group, chip(c.text, c.id == r.chip, function()
+                if r.on_chip and (c.id ~= r.chip or c.always) then r.on_chip(c.id) end
+            end, c.icon))
         end
         if r.search and self.search then
             if #group > 0 then table.insert(group, HorizontalSpan:new{ width = gap }) end
@@ -175,6 +179,11 @@ function Page:askSearch()
         } } }
     UIManager:show(input)
     input:onShowKeyboard()
+end
+
+function Page:onBack()
+    if self.on_back then self.on_back() else self:onClose() end
+    return true
 end
 
 function Page:onClose()
