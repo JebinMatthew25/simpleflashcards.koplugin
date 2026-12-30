@@ -152,13 +152,17 @@ function ReviewScreen:nextCard()
     local card, left = self:pickCard()
     self.card, self.left = card, left
     if not card then return self:showDone() end
-    self.level = Cloze.level(card)
-    -- a card without gaps hides its whole answer
-    self.cloze = Cloze.make(card.back or "", card.gaps and Cloze.SHARE[self.level] or 0)
+    self:makeCloze()
     self.hints, self.hinted = {}, false
     -- a new card with gaps is read through once before the gaps appear
     self.side = (Store.is_new(card) and card.gaps) and "read" or "front"
     self:render()
+end
+
+-- the card's gaps for how well it is known (a card without gaps hides its whole answer)
+function ReviewScreen:makeCloze()
+    self.level = Cloze.level(self.card)
+    self.cloze = Cloze.make(self.card.back or "", self.card.gaps and Cloze.SHARE[self.level] or 0)
 end
 
 -- the words to show for the current side
@@ -170,14 +174,8 @@ function ReviewScreen:words()
         local core, bold = w.core, false
         local is_number = core:match("^%d+$") ~= nil
         if self.side == "front" and w.hidden then
-            local h = self.hints[i] or 0
-            if h >= 2 then
-                bold = true
-            elseif h == 1 then
-                core = Cloze.letters(w.core)[1] .. string.rep("_", math.max(2, math.min(w.n, 8)))
-            else
-                core = string.rep("_", math.max(3, math.min(w.n + 1, 9)))
-            end
+            local shown = Cloze.shown(w, self.hints[i])
+            core, bold = shown or core, shown == nil
         elseif self.side == "back" and w.hidden and self.card.gaps then
             bold = true
         end
@@ -323,11 +321,10 @@ function ReviewScreen:layout(card_builder, buttons, ratio)
     local card_h = h - titlebar:getHeight() - progress:getSize().h - self.button_room - 6 * pad
     local iw, ih = inner(card_w, card_h)
     local card = self:cardWidget(card_builder and card_builder(iw, ih) or nil, card_w, card_h, ratio)
+    self.card_size = { card_w, card_h }
     -- the card's area on screen, refreshed alone while it turns
     self.card_area = Geom:new{ x = 0, y = titlebar:getHeight() + progress:getSize().h + 2 * pad, w = w, h = card_h }
-    self[1] = FrameContainer:new{
-        width = w, height = h, padding = 0, bordersize = 0, background = Blitbuffer.COLOR_WHITE,
-        VerticalGroup:new{
+    self.column = VerticalGroup:new{
             align = "center",
             titlebar,
             CenterContainer:new{ dimen = Geom:new{ w = w, h = progress:getSize().h }, progress },
@@ -336,8 +333,15 @@ function ReviewScreen:layout(card_builder, buttons, ratio)
             VerticalSpan:new{ width = pad * 2 },
             bt,
             VerticalSpan:new{ width = math.max(0, self.button_room - bt:getSize().h) },
-        },
-    }
+        }
+    self[1] = FrameContainer:new{
+        width = w, height = h, padding = 0, bordersize = 0, background = Blitbuffer.COLOR_WHITE, self.column }
+end
+
+-- a frame of the turn: only the card changes (an empty card, ratio of its width)
+function ReviewScreen:turnFrame(ratio)
+    self.column[4] = self:cardWidget(nil, self.card_size[1], self.card_size[2], ratio)
+    self.column:resetLayout()
 end
 
 function ReviewScreen:render(refresh)
@@ -365,7 +369,7 @@ function ReviewScreen:flip()
             self.side = "back"
             return self:render("ui")
         end
-        self:layout(nil, self:buttons(), FLIP[i])
+        self:turnFrame(FLIP[i])
         UIManager:setDirty(self, function() return "fast", self.card_area end)
         UIManager:scheduleIn(FLIP_FRAME, frame)
     end
@@ -404,8 +408,7 @@ function ReviewScreen:onHoldCard()
         self.plugin:cardMenu(self.card, function(changed)
             if changed == "leave" then return UIManager:close(self) end
             if changed == "removed" then return self:nextCard() end
-            self.level = Cloze.level(self.card)
-            self.cloze = Cloze.make(self.card.back or "", self.card.gaps and Cloze.SHARE[self.level] or 0)
+            self:makeCloze()
             self:render()
         end)
     end
@@ -474,6 +477,11 @@ function ReviewScreen:showDone()
         return group
     end, { { { id = "close", text = _("Close"), callback = function() self:onClose() end } } })
     UIManager:setDirty(self, function() return "ui", self.dimen end)
+end
+
+-- however the review closes: the cards now being learned become SimpleUI's quotes
+function ReviewScreen:onCloseWidget()
+    self.plugin:writeQuotes()
 end
 
 function ReviewScreen:onClose()

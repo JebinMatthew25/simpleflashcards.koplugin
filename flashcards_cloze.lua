@@ -88,39 +88,12 @@ function M.make(text, share, rnd)
     return { words = words, hidden = hidden }
 end
 
--- blank: a run of underscores about as long as the word
-local function blank(w)
+-- a hidden word as shown on the front: a blank (hint 0), its first letter and a
+-- blank (hint 1); nil once it is revealed (hint 2)
+function M.shown(w, hint)
+    if (hint or 0) >= 2 then return nil end
+    if hint == 1 then return M.letters(w.core)[1] .. string.rep("_", math.max(2, math.min(w.n, 8))) end
     return string.rep("_", math.max(3, math.min(w.n + 1, 9)))
-end
-
---[[ Text to show. hints[i] = 1 shows the first letter of hidden word i,
-     2 shows the whole word. --]]
-function M.render(cz, hints)
-    hints = hints or {}
-    local out = {}
-    for i, w in ipairs(cz.words) do
-        local core = w.core
-        if w.hidden then
-            local h = hints[i] or 0
-            if h >= 2 then
-                core = "[" .. w.core .. "]"
-            elseif h == 1 then
-                core = M.letters(w.core)[1] .. string.rep("_", math.max(2, math.min(w.n, 8)))
-            else
-                core = blank(w)
-            end
-        end
-        out[#out + 1] = w.pre .. core .. w.post
-    end
-    return table.concat(out, " ")
-end
-
--- index of the next hidden word that is not fully revealed, or nil
-function M.next_hint(cz, hints)
-    for i, w in ipairs(cz.words) do
-        if w.hidden and (hints[i] or 0) < 2 then return i end
-    end
-    return nil
 end
 
 return M

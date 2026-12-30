@@ -86,7 +86,6 @@ function Flashcards:addCards(specs)
         if is_new then added = added + 1 end
         names[#names + 1] = spec.front
     end
-    self:writeQuotes()
     local what = #names == 1 and names[1] or T(_("%1 cards"), #names)
     UIManager:show(InfoMessage:new{
         text = added > 0 and T(_("Added %1 to your flashcards."), what) or T(_("%1 is already in your flashcards."), what),
@@ -337,7 +336,7 @@ Select text in any book and choose “Add to flashcards”. Review on a gesture 
 A card shows its front and its back with some words hidden; more are hidden as you learn it. Tap a gap for a hint, tap the card to flip it, swipe to grade: ← Again · ↓ Hard · → Good · ↑ Easy. Hold a card to edit it. The FSRS algorithm (a port of py-fsrs, MIT) decides when it returns.
 
 Today: %2 reviewed · streak %3 days · %4 cards (%5 well known).]]),
-                        self:pluginVersion(), st.today, st.streak, st.total, st.known) })
+                        self.version or "?", st.today, st.streak, st.total, st.known) })
                 end,
             }
             return items
@@ -345,9 +344,5 @@ Today: %2 reviewed · streak %3 days · %4 cards (%5 well known).]]),
     }
 end
 
-function Flashcards:pluginVersion()
-    local ok, meta = pcall(dofile, self.path .. "/_meta.lua")
-    return ok and meta.version or "?"
-end
 
 return Flashcards
