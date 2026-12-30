@@ -20,9 +20,12 @@ Learn anything by heart with spaced repetition, right in KOReader.
 
 ## Install
 
-Download `flashcards.koplugin-<version>.zip` from the [Releases](https://github.com/JebinMatthew25/flashcards-koreader/releases),
+Download `flashcards.koplugin.zip` from the [Releases](https://github.com/JebinMatthew25/flashcards-koreader/releases),
 unzip it into `koreader/plugins/` (so you get `koreader/plugins/flashcards.koplugin/`), and restart
 KOReader. It works on any device KOReader runs on (Kindle, Kobo, Android, …).
+
+Updates: with the [AppStore](https://github.com/omer-faruq/appstore.koplugin) plugin,
+which finds this plugin on GitHub and offers each new release.
 
 ## Data
 
