@@ -74,13 +74,19 @@ function Page:init()
     local title_bar = TitleBar:new{ width = sw, title = self.title, with_bottom_line = false,
         close_callback = function() self:onClose() end, show_parent = self }
 
-    -- the search box and the action buttons
+    -- the search box and the action buttons, all exactly row_h tall (a Button adds its
+    -- border and padding to the height it is given: measured once, then taken off)
     local row_h = Screen:scaleBySize(42)
     local buttons, buttons_w = {}, 0
     for _i, a in ipairs(self.actions or {}) do
-        local b = Button:new{ text = a.text, callback = a.callback, bordersize = Screen:scaleBySize(1),
-            radius = Screen:scaleBySize(10), height = row_h, text_font_size = 16, padding_h = Screen:scaleBySize(12),
-            show_parent = self }
+        local function make(h)
+            return Button:new{ text = a.text, callback = a.callback, bordersize = Screen:scaleBySize(1),
+                radius = Screen:scaleBySize(10), height = h, text_font_size = 16, padding_h = Screen:scaleBySize(12),
+                show_parent = self }
+        end
+        local b = make(row_h)
+        local extra = b:getSize().h - row_h
+        if extra ~= 0 then b:free(); b = make(row_h - extra) end
         buttons[#buttons + 1] = b
         buttons_w = buttons_w + b:getSize().w + gap
     end
