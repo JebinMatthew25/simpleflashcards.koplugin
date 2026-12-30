@@ -424,10 +424,10 @@ end
 -- ---------------------------------------------------------------- finish
 
 -- the last 28 days, a square each: filled when you reviewed that day
-local function calendar(deck, cell)
+local function calendar(store, cell)
     local now = os.time()
     local grid = VerticalGroup:new{ align = "center" }
-    local days = deck.days
+    local days = store.days
     local gap = math.floor(cell / 4)
     for week = 3, 0, -1 do
         local row = HorizontalGroup:new{ align = "center" }
@@ -469,7 +469,7 @@ function ReviewScreen:showDone()
             table.insert(group, TextWidget:new{ text = s.streak > 0 and T(_("Streak: %1 days"), s.streak) or _("Last 4 weeks"),
                 face = Font:getFace("cfont", 18), fgcolor = GRAY })
             table.insert(group, VerticalSpan:new{ width = Size.padding.large })
-            table.insert(group, calendar(self.deck, Screen:scaleBySize(26)))
+            table.insert(group, calendar(self.store, Screen:scaleBySize(26)))
             table.insert(group, VerticalSpan:new{ width = Size.padding.large * 3 })
             table.insert(group, TextWidget:new{ text = T(_("%1 cards · %2 well known"), s.total, s.known),
                 face = Font:getFace("cfont", 16), fgcolor = GRAY })
