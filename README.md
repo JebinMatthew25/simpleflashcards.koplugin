@@ -19,6 +19,11 @@ with gaps that grow as you learn, review with a flip and a swipe. Offline, any l
 - **My cards**, a page of its own: the search box and **Review** (or **Practice**) at the top, the view
   (List, Expanded) and the deck as chips, every card newest first. Tap one
   to edit it.
+- **Reverse cards:** in a card's menu (hold it), **Add reverse card** makes a second card
+  with the sides swapped: for a verse card, the words first and the reference to recall.
+- **New cards per day** (menu): for all decks, and for any deck its own number.
+- **Statistics** (menu): cards by stage, what is due in the coming days, reviews in the
+  last 7 and 30 days, how many you remembered, your streak, and each deck.
 - The [FSRS](https://github.com/open-spaced-repetition/py-fsrs) algorithm decides when
   a card comes back. New cards per day can be set in the menu.
 

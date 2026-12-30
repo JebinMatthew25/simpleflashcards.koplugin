@@ -270,8 +270,13 @@ function M.mergeDays(a, b)
     local out = {}
     for _, t in ipairs({ a or {}, b or {} }) do
         for key, d in pairs(t) do
-            local o = out[key] or { reviews = 0, new = 0 }
+            local o = out[key] or { reviews = 0, new = 0, again = 0 }
             o.reviews, o.new = math.max(o.reviews, d.reviews or 0), math.max(o.new, d.new or 0)
+            o.again = math.max(o.again or 0, d.again or 0)
+            for name, n in pairs(d.decks or {}) do
+                o.decks = o.decks or {}
+                o.decks[name] = math.max(o.decks[name] or 0, n)
+            end
             out[key] = o
         end
     end
@@ -303,6 +308,30 @@ end
 
 function M:newPerDay() return self.settings.new_per_day or 5 end
 
+-- a deck's own number of new cards a day (nil: the overall one applies)
+function M:deckNewPerDay(deck) return (self.settings.deck_new or {})[deck] end
+function M:setDeckNewPerDay(deck, n)
+    self.settings.deck_new = self.settings.deck_new or {}
+    self.settings.deck_new[deck] = n
+    self:saveStats()
+end
+
+-- the card with front and back swapped (a verse card: the words, then the reference),
+-- in the same deck, without gaps. Returns card, is_new.
+function M:addReverse(id)
+    local c = self:get(id)
+    if not c then return nil end
+    return self:add{ deck = c.deck, front = c.back, back = c.front, gaps = false, source = c.source,
+        key = (c.key or c.id) .. "~reverse" }
+end
+
+function M:hasReverse(card)
+    local key = (card.key or card.id) .. "~reverse"
+    for _, c in ipairs(self:cards(card.deck)) do if c.key == key then return true end end
+    return false
+end
+function M.isReverse(card) return card.key ~= nil and card.key:match("~reverse$") ~= nil end
+
 function M:scheduler()
     return FSRS.new{ desired_retention = self.settings.desired_retention or 0.9, random = self.random }
 end
@@ -315,6 +344,10 @@ function M:queue(deck, ahead)
     local cutoff = now + (ahead or 0)
     local today = self.days[M.day_key(now)] or {}
     local new_left = math.max(0, self:newPerDay() - (today.new or 0))
+    local deck_left = {} -- a deck with its own limit: what is left of it today
+    for name, n in pairs(self.settings.deck_new or {}) do
+        deck_left[name] = math.max(0, n - ((today.decks or {})[name] or 0))
+    end
     local learning, review, new = {}, {}, {}
     for _, c in ipairs(self:cards(deck)) do
         if M.is_new(c) then new[#new + 1] = c
@@ -327,7 +360,15 @@ function M:queue(deck, ahead)
     local q = {}
     for _, c in ipairs(learning) do q[#q + 1] = c end
     for _, c in ipairs(review) do q[#q + 1] = c end
-    for i = 1, math.min(new_left, #new) do q[#q + 1] = new[i] end
+    for _, c in ipairs(new) do
+        if new_left == 0 then break end
+        local left = deck_left[c.deck]
+        if left == nil or left > 0 then
+            q[#q + 1] = c
+            new_left = new_left - 1
+            if left then deck_left[c.deck] = left - 1 end
+        end
+    end
     return q
 end
 
@@ -364,7 +405,12 @@ function M:grade(card, rating)
     local key = M.day_key(now)
     local d = self.days[key] or { reviews = 0, new = 0 }
     d.reviews = (d.reviews or 0) + 1
-    if was_new then d.new = (d.new or 0) + 1 end
+    if rating == FSRS.AGAIN then d.again = (d.again or 0) + 1 end
+    if was_new then
+        d.new = (d.new or 0) + 1
+        d.decks = d.decks or {}
+        d.decks[card.deck] = (d.decks[card.deck] or 0) + 1
+    end
     self.days[key] = d
     self:saveDeck(card.deck)
     self:saveStats()
@@ -404,6 +450,30 @@ function M:stats(deck)
     s.streak = self:streak()
     s.today = (self.days[M.day_key(self.clock())] or {}).reviews or 0
     return s
+end
+
+--[[ More for the statistics page: reviews in the last 7 and 30 days, the share
+     remembered in the last 30 (days that kept count), cards due within a day and in
+     the next 7 days. ]]
+function M:moreStats()
+    local now = self.clock()
+    local out = { week = 0, month = 0, again = 0, counted = 0, tomorrow = 0, next_week = 0 }
+    for i = 0, 29 do
+        local d = self.days[M.day_key(now - i * 86400)]
+        if d then
+            if i < 7 then out.week = out.week + (d.reviews or 0) end
+            out.month = out.month + (d.reviews or 0)
+            if d.again then out.again, out.counted = out.again + d.again, out.counted + (d.reviews or 0) end
+        end
+    end
+    out.remembered = out.counted > 0 and math.floor(100 * (1 - out.again / out.counted) + 0.5) or nil
+    for _, c in ipairs(self:cards()) do
+        if not M.is_new(c) and c.due and c.due > now then
+            if c.due <= now + 86400 then out.tomorrow = out.tomorrow + 1 end
+            if c.due <= now + 7 * 86400 then out.next_week = out.next_week + 1 end
+        end
+    end
+    return out
 end
 
 return M

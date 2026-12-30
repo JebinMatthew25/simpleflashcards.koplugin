@@ -69,6 +69,31 @@ check(#round == #s2:cards() and n == #round, "practice: every card once", #round
 check(#s2:practice("Bible verses") == #s2:cards("Bible verses"), "practice: one deck")
 check(io.open(dir .. "/stats.lua"):read("*a") == before, "practice saves nothing")
 
+-- reverse cards, a deck's own new cards a day, statistics
+do
+    local d2 = os.tmpname(); os.remove(d2); os.execute("mkdir -p '" .. d2 .. "'")
+    local st = Store.open(d2, opts)
+    st.settings.new_per_day = 3
+    local v = st:add{ deck = "Verses", front = "John 3:16", back = "For God so loved the world", key = "k:JHN.3.16" }
+    for i = 1, 3 do st:add{ deck = "Words", front = "w" .. i, back = "m" .. i } end
+    local r, is_new = st:addReverse(v.id)
+    check(is_new and r.front == v.back and r.back == v.front and r.gaps == false and Store.isReverse(r)
+        and st:hasReverse(v) and not select(2, st:addReverse(v.id)), "reverse card: once, sides swapped, no gaps")
+    st:setDeckNewPerDay("Words", 1)
+    local words = 0
+    for _i, c in ipairs(st:queue()) do if c.deck == "Words" then words = words + 1 end end
+    check(words == 1 and #st:queue() == 3, "a deck's own new cards a day", words, #st:queue())
+    local w = st:queue("Words")[1]
+    st:grade(w, FSRS.AGAIN)
+    local q2 = 0; for _i, c in ipairs(st:queue()) do if c.deck == "Words" and Store.is_new(c) then q2 = q2 + 1 end end
+    check(q2 == 0 and st.days[Store.day_key(now)].decks.Words == 1, "deck limit used up", q2)
+    local more = st:moreStats()
+    check(more.week >= 1 and more.remembered == 0 and more.counted == 1, "statistics: reviews and remembered", more.week, more.remembered)
+    local merged = Store.mergeDays({ x = { reviews = 2, new = 1, again = 1, decks = { A = 1 } } }, { x = { reviews = 3, new = 0, decks = { A = 0, B = 2 } } })
+    check(merged.x.reviews == 3 and merged.x.again == 1 and merged.x.decks.A == 1 and merged.x.decks.B == 2, "sync: deck counts merged")
+    os.execute("rm -rf '" .. d2 .. "'")
+end
+
 -- sync: record merge against the last agreed copy
 local Sync = require("flashcards_sync")
 local function rec(t) return { updated = t } end

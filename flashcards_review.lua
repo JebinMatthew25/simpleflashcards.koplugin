@@ -245,8 +245,10 @@ end
 
 -- what goes on the card for the current side, fitted to the space
 function ReviewScreen:cardContent(inner_w, inner_h)
+    -- the front: a title, or (a reverse card) a whole verse, in the text's size
+    local long = #(self.card.front or "") > 80
     local ref = TextBoxWidget:new{
-        text = self.card.front or "", face = Font:getFace("tfont", 26), bold = true,
+        text = self.card.front or "", face = long and Font:getFace("cfont", 22) or Font:getFace("tfont", 26), bold = not long,
         width = inner_w, alignment = "center",
     }
     local badge_text = ({ read = _("New card"), front = ({ _("Learning"), _("Known for a week"), _("Known for a month") })[self.level],

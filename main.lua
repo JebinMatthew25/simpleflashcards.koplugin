@@ -231,6 +231,16 @@ function Flashcards:cardMenu(card, on_done)
                 store:update(card.id, { gaps = not card.gaps }); done("edited") end },
           { text = _("Start over"), callback = function() store:reset(card.id); done("edited") end } },
     }
+    -- the other way round: a second card (a verse card: the words, then the reference)
+    if not Store.isReverse(card) then
+        local has = store:hasReverse(card)
+        buttons[#buttons + 1] = { { text = has and _("Reverse card: added ✓") or _("Add reverse card"), enabled = not has,
+            callback = function()
+                store:addReverse(card.id)
+                UIManager:show(InfoMessage:new{ text = _("Reverse card added: the back is now asked first."), timeout = 2 })
+                done("edited")
+            end } }
+    end
     local source = card.source and card.source.plugin and self.ui[card.source.plugin]
     if source and source.flashcardActions then
         -- leave(): close this menu and the screen it came from (the action opens something)
@@ -323,6 +333,75 @@ function Flashcards:refreshBrowse(deck, search)
     self:browse(deck, search)
 end
 
+-- ---------------------------------------------------------------- settings and statistics
+
+-- New cards per day: for all decks, and a deck's own (else it follows all decks)
+function Flashcards:newPerDayItems()
+    local store = self:getStore()
+    local function spin(title, value, on_set, extra)
+        UIManager:show(SpinWidget:new{
+            title_text = title, value = value, value_min = 1, value_max = 100, default_value = 5,
+            callback = function(w) on_set(w.value) end,
+            extra_text = extra, extra_callback = extra and function() on_set(nil) end,
+        })
+    end
+    local items = { {
+        text_func = function() return T(_("All decks: %1"), store:newPerDay()) end, keep_menu_open = true,
+        callback = function(touchmenu)
+            spin(_("New cards per day"), store:newPerDay(), function(n)
+                store.settings.new_per_day = n; store:saveStats(); touchmenu:updateItems()
+            end)
+        end,
+        separator = true,
+    } }
+    for _i, name in ipairs(store:deckNames()) do
+        items[#items + 1] = {
+            text_func = function()
+                local own = store:deckNewPerDay(name)
+                return T(_("%1: %2"), name, own and tostring(own) or _("as all decks"))
+            end,
+            keep_menu_open = true,
+            callback = function(touchmenu)
+                spin(T(_("New cards per day: %1"), name), store:deckNewPerDay(name) or store:newPerDay(), function(n)
+                    store:setDeckNewPerDay(name, n); touchmenu:updateItems()
+                end, _("As all decks"))
+            end,
+        }
+    end
+    return items
+end
+
+function Flashcards:showStats()
+    local store = self:getStore()
+    local s, m = store:stats(), store:moreStats()
+    local kv = {
+        { _("Cards"), s.total },
+        { _("  not studied yet"), s.new },
+        { _("  learning"), s.learning },
+        { _("  reviewing"), s.review - s.known },
+        { _("  known well (a month or more)"), s.known },
+        "----",
+        { _("Due now"), s.due },
+        { _("Due within a day"), m.tomorrow },
+        { _("Due in the next 7 days"), m.next_week },
+        "----",
+        { _("Reviews today"), s.today },
+        { _("Reviews in the last 7 days"), m.week },
+        { _("Reviews in the last 30 days"), m.month },
+        { _("Remembered (last 30 days)"), m.remembered and (m.remembered .. "%") or _("not counted yet") },
+        { _("Days in a row"), s.streak },
+    }
+    local decks = store:deckNames()
+    if #decks > 1 then
+        kv[#kv + 1] = "----"
+        for _i, name in ipairs(decks) do
+            local d = store:stats(name)
+            kv[#kv + 1] = { name, T(_("%1 cards · %2 due"), d.total, d.due) }
+        end
+    end
+    UIManager:show(require("ui/widget/keyvaluepage"):new{ title = _("Flashcards: statistics"), kv_pairs = kv })
+end
+
 -- ---------------------------------------------------------------- menu
 
 function Flashcards:addToMainMenu(menu_items)
@@ -345,22 +424,11 @@ function Flashcards:addToMainMenu(menu_items)
                 practice[#practice + 1] = { text = name, callback = function() self:practice(name) end }
             end
             items[#items + 1] = { text = _("Practice (nothing saved)"), sub_item_table = practice }
-            items[#items + 1] = { text = T(_("My cards (%1)"), st.total), callback = function() self:browse() end, separator = true }
+            items[#items + 1] = { text = T(_("My cards (%1)"), st.total), callback = function() self:browse() end }
+            items[#items + 1] = { text = _("Statistics"), callback = function() self:showStats() end, separator = true }
             items[#items + 1] = {
                 text_func = function() return T(_("New cards per day: %1"), self:getStore():newPerDay()) end,
-                keep_menu_open = true,
-                callback = function(touchmenu)
-                    UIManager:show(SpinWidget:new{
-                        title_text = _("New cards per day"), value = self:getStore():newPerDay(),
-                        value_min = 1, value_max = 100, default_value = 5,
-                        callback = function(spin)
-                            local s = self:getStore()
-                            s.settings.new_per_day = spin.value
-                            s:saveStats()
-                            touchmenu:updateItems()
-                        end,
-                    })
-                end,
+                sub_item_table_func = function() return self:newPerDayItems() end,
             }
             for _i, item in ipairs(Sync.menuItems(self.ui, function() self:sync() end)) do items[#items + 1] = item end
             items[#items].separator = true
