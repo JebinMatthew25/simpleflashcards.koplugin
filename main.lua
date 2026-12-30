@@ -49,6 +49,9 @@ function Flashcards:init()
     Dispatcher:registerAction("simpleflashcards_review", {
         category = "none", event = "SimpleFlashcardsReview", title = _("Simple Flashcards: review"), general = true,
     })
+    Dispatcher:registerAction("simpleflashcards_practice", {
+        category = "none", event = "SimpleFlashcardsPractice", title = _("Simple Flashcards: practice"), general = true,
+    })
     Dispatcher:registerAction("simpleflashcards_browse", {
         category = "none", event = "SimpleFlashcardsBrowse", title = _("Simple Flashcards: my cards"), general = true,
     })
@@ -84,6 +87,7 @@ end
 
 function Flashcards:onSimpleFlashcardsReview() self:review(); return true end
 function Flashcards:onSimpleFlashcardsBrowse() self:browse(); return true end
+function Flashcards:onSimpleFlashcardsPractice() self:practice(); return true end
 function Flashcards:onSyncMyDataNow() return Sync.all() end
 function Flashcards:onSyncMyData() self:sync() end
 
