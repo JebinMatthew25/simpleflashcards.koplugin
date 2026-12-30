@@ -11,7 +11,8 @@ Learn anything by heart with spaced repetition, right in KOReader.
   - Tap the card to flip it, then swipe: ← Again · ↓ Hard · → Good · ↑ Easy.
   - Hold a card to edit it, turn its gaps off (a plain question/answer card), start
     it over or delete it.
-- **My cards:** every card, newest first, with search and a filter by deck. Tap one
+- **My cards**, a page of its own: the search box and **Review** at the top, the view
+  (List, Expanded) and the deck as chips, every card newest first. Tap one
   to edit it.
 - The [FSRS](https://github.com/open-spaced-repetition/py-fsrs) algorithm decides when
   a card comes back. New cards per day can be set in the menu.

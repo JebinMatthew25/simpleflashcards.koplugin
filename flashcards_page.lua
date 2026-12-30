@@ -1,0 +1,159 @@
+--[[--
+A full-screen page: a title, a search box always in view with action buttons beside
+it, a row of chips (the view), and a list below (KOReader's Menu, with its page
+arrows). The same file is in each of the plugins, so each works on its own.
+
+    Page:new{
+        title = "Reflections",
+        search = "grace" or nil, on_search = function(text or nil) end,
+        actions = { { text = "Export", callback = function() end }, … },
+        chips = { { id = "list", text = "List" }, … }, chip = "list", on_chip = function(id) end,
+        more_chips = { { chips = …, chip = …, on_chip = … }, … },   -- more rows (optional)
+        items = { { text, mandatory, bold, dim, callback }, … },   -- as Menu items
+        expanded = false,                                           -- several lines per item
+    }
+--]]--
+
+local Blitbuffer = require("ffi/blitbuffer")
+local Button = require("ui/widget/button")
+local Font = require("ui/font")
+local FrameContainer = require("ui/widget/container/framecontainer")
+local Geom = require("ui/geometry")
+local GestureRange = require("ui/gesturerange")
+local HorizontalGroup = require("ui/widget/horizontalgroup")
+local HorizontalSpan = require("ui/widget/horizontalspan")
+local InputContainer = require("ui/widget/container/inputcontainer")
+local InputDialog = require("ui/widget/inputdialog")
+local LeftContainer = require("ui/widget/container/leftcontainer")
+local Menu = require("ui/widget/menu")
+local TextWidget = require("ui/widget/textwidget")
+local TitleBar = require("ui/widget/titlebar")
+local UIManager = require("ui/uimanager")
+local VerticalGroup = require("ui/widget/verticalgroup")
+local VerticalSpan = require("ui/widget/verticalspan")
+local Device = require("device")
+local Screen = Device.screen
+local _ = require("gettext")
+
+local function tappable(widget, w, h, callback)
+    local t = InputContainer:new{ dimen = Geom:new{ w = w, h = h }, widget }
+    t.ges_events = { Tap = { GestureRange:new{ ges = "tap", range = function() return t.dimen end } } }
+    function t:onTap() callback(); return true end
+    return t
+end
+
+-- a rounded chip: filled when selected
+local function chip(text, selected, callback)
+    local face = Font:getFace("cfont", 16)
+    local label = TextWidget:new{ text = text, face = face, bold = selected,
+        fgcolor = selected and Blitbuffer.COLOR_WHITE or Blitbuffer.COLOR_BLACK }
+    local pad_h, pad_v = Screen:scaleBySize(14), Screen:scaleBySize(6)
+    local frame = FrameContainer:new{
+        bordersize = Screen:scaleBySize(1), radius = Screen:scaleBySize(16),
+        padding = 0, padding_left = pad_h, padding_right = pad_h, padding_top = pad_v, padding_bottom = pad_v,
+        background = selected and Blitbuffer.COLOR_BLACK or Blitbuffer.COLOR_WHITE, label,
+    }
+    local size = frame:getSize()
+    return tappable(frame, size.w, size.h, callback)
+end
+
+local Page = InputContainer:extend{
+    title = nil, search = nil, on_search = nil,
+    actions = nil, chips = nil, chip = nil, on_chip = nil, more_chips = nil,
+    items = nil, expanded = false,
+}
+
+function Page:init()
+    local sw, sh = Screen:getWidth(), Screen:getHeight()
+    self.dimen = Geom:new{ x = 0, y = 0, w = sw, h = sh }
+    self.covers_fullscreen = true
+    if Device:hasKeys() then self.key_events = { Close = { { Device.input.group.Back } } } end
+    local pad, gap = Screen:scaleBySize(14), Screen:scaleBySize(8)
+    local inner = sw - 2 * pad
+
+    local title_bar = TitleBar:new{ width = sw, title = self.title, with_bottom_line = false,
+        close_callback = function() self:onClose() end, show_parent = self }
+
+    -- the search box and the action buttons
+    local row_h = Screen:scaleBySize(42)
+    local buttons, buttons_w = {}, 0
+    for _i, a in ipairs(self.actions or {}) do
+        local b = Button:new{ text = a.text, callback = a.callback, bordersize = Screen:scaleBySize(1),
+            radius = Screen:scaleBySize(10), height = row_h, text_font_size = 16, padding_h = Screen:scaleBySize(12),
+            show_parent = self }
+        buttons[#buttons + 1] = b
+        buttons_w = buttons_w + b:getSize().w + gap
+    end
+    local box_w = inner - buttons_w
+    local box_text = self.search and ("⌕  " .. self.search) or ("⌕  " .. _("Search"))
+    local box = FrameContainer:new{
+        width = box_w, height = row_h, bordersize = Screen:scaleBySize(1), radius = Screen:scaleBySize(10),
+        padding = 0, padding_left = Screen:scaleBySize(12), background = Blitbuffer.COLOR_WHITE,
+        color = Blitbuffer.COLOR_DARK_GRAY,
+        LeftContainer:new{ dimen = Geom:new{ w = box_w - Screen:scaleBySize(14), h = row_h - 2 },
+            TextWidget:new{ text = box_text, face = Font:getFace("cfont", 17), max_width = box_w - Screen:scaleBySize(24),
+                fgcolor = self.search and Blitbuffer.COLOR_BLACK or Blitbuffer.COLOR_DARK_GRAY } },
+    }
+    local top = HorizontalGroup:new{ align = "center", tappable(box, box_w, row_h, function() self:askSearch() end) }
+    for _i, b in ipairs(buttons) do
+        table.insert(top, HorizontalSpan:new{ width = gap })
+        table.insert(top, b)
+    end
+
+    local head = VerticalGroup:new{ align = "left", title_bar,
+        HorizontalGroup:new{ HorizontalSpan:new{ width = pad }, top }, VerticalSpan:new{ width = gap } }
+    -- rows of chips: the view (with "Clear search" while searching), then any more
+    local rows = { { chips = self.chips, chip = self.chip, on_chip = self.on_chip, search = true } }
+    for _i, r in ipairs(self.more_chips or {}) do rows[#rows + 1] = r end
+    for _i, r in ipairs(rows) do
+        local group = HorizontalGroup:new{ align = "center" }
+        for _i, c in ipairs(r.chips or {}) do
+            if #group > 0 then table.insert(group, HorizontalSpan:new{ width = gap }) end
+            table.insert(group, chip(c.text, c.id == r.chip, function() if r.on_chip and c.id ~= r.chip then r.on_chip(c.id) end end))
+        end
+        if r.search and self.search then
+            if #group > 0 then table.insert(group, HorizontalSpan:new{ width = gap }) end
+            table.insert(group, chip("✕ " .. _("Clear search"), false, function() self.on_search(nil) end))
+        end
+        if #group > 0 then
+            table.insert(head, HorizontalGroup:new{ HorizontalSpan:new{ width = pad }, group })
+            table.insert(head, VerticalSpan:new{ width = gap })
+        end
+    end
+
+    self.list = Menu:new{
+        item_table = self.items or {}, no_title = true,
+        is_borderless = true, is_popout = false,
+        width = sw, height = sh - head:getSize().h,
+        single_line = not self.expanded,
+        items_max_lines = self.expanded and 6 or nil,
+        multilines_show_more_text = self.expanded or nil,
+        show_parent = self,
+    }
+    self[1] = FrameContainer:new{ width = sw, height = sh, padding = 0, bordersize = 0, background = Blitbuffer.COLOR_WHITE,
+        VerticalGroup:new{ align = "left", head, self.list } }
+end
+
+function Page:askSearch()
+    local input
+    input = InputDialog:new{ title = _("Search"), input = self.search or "",
+        buttons = { {
+            { text = _("Cancel"), id = "close", callback = function() UIManager:close(input) end },
+            { text = _("Search"), is_enter_default = true, callback = function()
+                local q = input:getInputText(); UIManager:close(input)
+                self.on_search(q ~= "" and q or nil)
+            end },
+        } } }
+    UIManager:show(input)
+    input:onShowKeyboard()
+end
+
+function Page:onClose()
+    UIManager:close(self)
+    return true
+end
+
+function Page:onShow() UIManager:setDirty(self, "ui") end
+function Page:onCloseWidget() UIManager:setDirty(nil, "ui") end
+
+return Page
