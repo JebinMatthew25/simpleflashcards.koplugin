@@ -30,12 +30,10 @@ which finds this plugin on GitHub and offers each new release.
 
 ## Data
 
-`koreader/settings/simpleflashcards/` (moved there from `settings/flashcards/` of earlier versions):
+`koreader/settings/simpleflashcards/`:
 - `decks/<deck>.lua`: one file per deck, with its cards and their progress;
 - `stats.lua`: the days you studied (your streak) and settings.
 
-Cards from the Verse Cards plugin are moved over the first time, into the deck
-"Bible verses" (its own file is left as it was).
 
 ## For other plugins
 

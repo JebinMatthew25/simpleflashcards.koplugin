@@ -44,9 +44,6 @@ local Flashcards = WidgetContainer:extend{
 
 function Flashcards:init()
     self.dir = DataStorage:getSettingsDir() .. "/simpleflashcards"
-    -- the cards of the plugin's earlier name, Flashcards, move here once
-    local old = DataStorage:getSettingsDir() .. "/flashcards"
-    if lfs.attributes(old, "mode") == "directory" and lfs.attributes(self.dir, "mode") == nil then os.rename(old, self.dir) end
     Dispatcher:registerAction("simpleflashcards_review", {
         category = "none", event = "SimpleFlashcardsReview", title = _("Simple Flashcards: review"), general = true,
     })
@@ -91,13 +88,6 @@ function Flashcards:getStore()
     if not self.store then
         util.makePath(self.dir .. "/decks")
         self.store = Store.open(self.dir, { mkdir = function(d) util.makePath(d) end })
-        -- the cards of Verse Cards (the plugin this one grew out of), once
-        local old = DataStorage:getSettingsDir() .. "/versecards/deck.lua"
-        if not self.store.settings.imported_versecards and lfs.attributes(old, "mode") == "file" then
-            self.store:importVerseCards(old)
-            self.store.settings.imported_versecards = true
-            self.store:saveStats()
-        end
     end
     return self.store
 end
@@ -129,7 +119,6 @@ function Flashcards:writeQuotes()
     for _i, c in ipairs(self:getStore():cards()) do
         if not Store.is_new(c) and c.back and c.back ~= "" then quotes[#quotes + 1] = { q = c.back, a = c.front } end
     end
-    os.remove(sui .. "/sui_quotes/flashcards.lua") -- (the earlier name)
     local path = sui .. "/sui_quotes/simpleflashcards.lua"
     if #quotes == 0 then os.remove(path) return end
     local f = io.open(path, "w")

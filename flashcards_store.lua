@@ -348,38 +348,4 @@ function M:stats(deck)
     return s
 end
 
--- ---------------------------------------------------------------- moving from Verse Cards
-
---[[ Cards and study days from Verse Cards' deck.lua (koreader/settings/versecards/), as
-     the deck "Bible verses". Returns the number of cards moved and the old file's My
-     Bibles (for Bible Companion), or nil when there is nothing to move. ]]
-function M:importVerseCards(path)
-    local old = read(path)
-    if not old then return nil end
-    local moved = 0
-    local slug = M.slug("Bible verses")
-    self.decks[slug] = self.decks[slug] or { name = "Bible verses", cards = {} }
-    local deck = self.decks[slug]
-    for _, c in ipairs(old.cards or {}) do
-        local text = {}
-        for _, v in ipairs(c.verses or {}) do text[#text + 1] = (#c.verses > 1 and (v.v .. " ") or "") .. v.text end
-        local r = c.ref or {}
-        local card = {}
-        for k, v in pairs(c) do card[k] = v end
-        card.front, card.back = c.label, table.concat(text, " ")
-        card.gaps, card.small_numbers = true, #(c.verses or {}) > 1
-        card.source = { plugin = "biblecompanion", bible = c.bible, ref = { book = r.book, chapter = r.chapter, from = r.from, to = r.to } }
-        card.key = (c.bible or "") .. ":" .. tostring(r.book) .. "." .. tostring(r.chapter) .. "." .. tostring(r.from) .. "-" .. tostring(r.to or r.from)
-        card.deck, card.label, card.verses, card.ref, card.bible = "Bible verses", nil, nil, nil, nil
-        card.id = self:newId()
-        deck.cards[#deck.cards + 1] = card
-        moved = moved + 1
-    end
-    for day, d in pairs(old.days or {}) do self.days[day] = self.days[day] or d end
-    if old.settings and old.settings.new_per_day then self.settings.new_per_day = old.settings.new_per_day end
-    self:saveDeck("Bible verses")
-    self:saveStats()
-    return moved, old.settings and old.settings.bibles
-end
-
 return M

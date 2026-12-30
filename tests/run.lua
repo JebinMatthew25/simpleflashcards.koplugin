@@ -1,7 +1,6 @@
 --[[ Flashcards tests:  luajit tests/run.lua
 1. The store: adding (no duplicates by key), decks in their own files, editing, moving
    between decks, the daily queue, grading, the streak, saving and loading again.
-2. Moving cards from Verse Cards.
 3. Gaps: hidden share per level, Tamil letters, punctuation kept, hints.
 FSRS itself: tests/fsrs_parity.py + tests/fsrs_parity.lua. ]]
 local here = arg[0]:match("^(.*)/tests/[^/]*$") or "."
@@ -49,20 +48,6 @@ local s2 = Store.open(dir, opts)
 check(#s2:cards() == 4 and s2.settings.new_per_day == 2 and s2:streak() == 1, "load again", #s2:cards())
 check(s2:remove(fr.id) and #s2:cards() == 3 and not io.open(dir .. "/decks/french.lua"), "remove (an empty deck's file goes)")
 check(Store.slug("Bible verses") == "bible-verses" and Store.slug("வசனங்கள்"):match("^deck%-%d+$"), "deck file names")
-
--- 2. from Verse Cards
-local old = dir .. "/old-deck.lua"
-local f = io.open(old, "w")
-f:write('return {cards={{id="c1",label="யோவான் 3:16",bible="tamil.epub",ref={book="JHN",chapter=3,from=16,to=16},',
-    'verses={{v=16,text="தேவன், தம்முடைய"}},added=1,reviews=2,lapses=0,state=2,stability=5,difficulty=5,due=10,last_review=5}},',
-    'days={["2026-12-20"]={reviews=3,new=1}},settings={new_per_day=7,bibles={["tamil.epub"]={format="numbered_paragraphs",lang="ta"}}}}\n')
-f:close()
-local s3 = Store.open(dir .. "/import", opts)
-local moved, bibles = s3:importVerseCards(old)
-local c = s3:cards("Bible verses")[1]
-check(moved == 1 and c.front == "யோவான் 3:16" and c.back == "தேவன், தம்முடைய" and c.gaps and c.stability == 5
-    and c.source.plugin == "biblecompanion" and c.source.bible == "tamil.epub" and c.source.ref.book == "JHN"
-    and s3.days["2026-12-20"] and s3.settings.new_per_day == 7 and bibles["tamil.epub"], "import from Verse Cards")
 
 -- 3. gaps
 local verse = "தேவன், தம்முடைய ஒரேபேறான குமாரனை விசுவாசிக்கிறவன் எவனோ அவன் கெட்டுப்போகாமல் நித்தியஜீவனை அடையும்படிக்கு, அவரைத் தந்தருளி, இவ்வளவாய் உலகத்தில் அன்பு கூர்ந்தார்."
