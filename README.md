@@ -21,8 +21,8 @@ with gaps that grow as you learn, review with a flip and a swipe. Offline, any l
 
 ## Install
 
-Download `simpleflashcards.koplugin.zip` from the [Releases](https://github.com/JebinMatthew25/simpleflashcards.koplugin/releases),
-unzip it into `koreader/plugins/` (so you get `koreader/plugins/simpleflashcards.koplugin/`), and restart
+Download `flashcards.koplugin.zip` from the [Releases](https://github.com/JebinMatthew25/simpleflashcards.koplugin/releases),
+unzip it into `koreader/plugins/` (so you get `koreader/plugins/flashcards.koplugin/`; keep that folder name, the other plugins find it by it), and restart
 KOReader. It works on any device KOReader runs on (Kindle, Kobo, Android, …).
 
 Updates: with the [AppStore](https://github.com/omer-faruq/appstore.koplugin) plugin,
