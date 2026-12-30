@@ -3,6 +3,13 @@
 Simple flashcards on your e-reader: make cards from any highlight, learn texts by heart
 with gaps that grow as you learn, review with a flip and a swipe. Offline, any language.
 
+<p>
+  <img src="screenshots/card-front.png" width="190" alt="A verse card with gaps">
+  <img src="screenshots/card-back.png" width="190" alt="The answer, recalled words in bold">
+  <img src="screenshots/my-cards.png" width="190" alt="My cards">
+  <img src="screenshots/statistics.png" width="190" alt="Statistics">
+</p>
+
 - **Add:** select text in any book → **Add to flashcards**. You get a card with a front
   (the question; the book and chapter to start with) and a back (what you selected).
 - **Review:** Menu → Tools → Simple Flashcards, or a gesture (Gesture manager → General →
