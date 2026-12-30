@@ -23,6 +23,7 @@ local GestureRange = require("ui/gesturerange")
 local HorizontalGroup = require("ui/widget/horizontalgroup")
 local HorizontalSpan = require("ui/widget/horizontalspan")
 local InputContainer = require("ui/widget/container/inputcontainer")
+local IconWidget = require("ui/widget/iconwidget")
 local InputDialog = require("ui/widget/inputdialog")
 local LeftContainer = require("ui/widget/container/leftcontainer")
 local Menu = require("ui/widget/menu")
@@ -91,14 +92,20 @@ function Page:init()
         buttons_w = buttons_w + b:getSize().w + gap
     end
     local box_w = inner - buttons_w
-    local box_text = self.search and ("⌕  " .. self.search) or ("⌕  " .. _("Search"))
+    -- KOReader's magnifier icon, as tall as the text, then the query or "Search"
+    local box_text = self.search or _("Search")
+    local icon_size = Screen:scaleBySize(20)
     local box = FrameContainer:new{
         width = box_w, height = row_h, bordersize = Screen:scaleBySize(1), radius = Screen:scaleBySize(10),
         padding = 0, padding_left = Screen:scaleBySize(12), background = Blitbuffer.COLOR_WHITE,
         color = Blitbuffer.COLOR_DARK_GRAY,
         LeftContainer:new{ dimen = Geom:new{ w = box_w - Screen:scaleBySize(14), h = row_h - 2 },
-            TextWidget:new{ text = box_text, face = Font:getFace("cfont", 17), max_width = box_w - Screen:scaleBySize(24),
-                fgcolor = self.search and Blitbuffer.COLOR_BLACK or Blitbuffer.COLOR_DARK_GRAY } },
+            HorizontalGroup:new{ align = "center",
+                IconWidget:new{ icon = "appbar.search", width = icon_size, height = icon_size },
+                HorizontalSpan:new{ width = Screen:scaleBySize(8) },
+                TextWidget:new{ text = box_text, face = Font:getFace("cfont", 17),
+                    max_width = box_w - icon_size - Screen:scaleBySize(36),
+                    fgcolor = self.search and Blitbuffer.COLOR_BLACK or Blitbuffer.COLOR_DARK_GRAY } } },
     }
     local top = HorizontalGroup:new{ align = "center", tappable(box, box_w, row_h, function() self:askSearch() end) }
     for _i, b in ipairs(buttons) do
