@@ -1,5 +1,5 @@
 --[[--
-Flashcards: learn anything with spaced repetition (FSRS), in KOReader.
+Simple Flashcards: cards from any highlight, learned with spaced repetition (FSRS), in KOReader.
 
 Select text in any book → "Add to flashcards". Review on a gesture: a card with a front
 and a back, gaps in the back that grow as you learn it, flip, swipe to grade.
@@ -45,10 +45,10 @@ local Flashcards = WidgetContainer:extend{
 function Flashcards:init()
     self.dir = DataStorage:getSettingsDir() .. "/flashcards"
     Dispatcher:registerAction("flashcards_review", {
-        category = "none", event = "FlashcardsReview", title = _("Flashcards: review"), general = true,
+        category = "none", event = "FlashcardsReview", title = _("Simple Flashcards: review"), general = true,
     })
     Dispatcher:registerAction("flashcards_browse", {
-        category = "none", event = "FlashcardsBrowse", title = _("Flashcards: my cards"), general = true,
+        category = "none", event = "FlashcardsBrowse", title = _("Simple Flashcards: my cards"), general = true,
     })
     self.ui.menu:registerToMainMenu(self)
     UIManager:nextTick(function() self:registerQuickActions() end)
@@ -312,7 +312,7 @@ end
 
 function Flashcards:addToMainMenu(menu_items)
     menu_items.flashcards = {
-        text = _("Flashcards"),
+        text = _("Simple Flashcards"),
         sorting_hint = "tools",
         sub_item_table_func = function()
             local store = self:getStore()
@@ -345,9 +345,9 @@ function Flashcards:addToMainMenu(menu_items)
             items[#items + 1] = {
                 text = _("About"), keep_menu_open = true,
                 callback = function()
-                    UIManager:show(InfoMessage:new{ text = T(_([[Flashcards %1
+                    UIManager:show(InfoMessage:new{ text = T(_([[Simple Flashcards %1
 
-Select text in any book and choose “Add to flashcards”. Review on a gesture (Gesture manager → General → “Flashcards: review”).
+Select text in any book and choose “Add to flashcards”. Review on a gesture (Gesture manager → General → “Simple Flashcards: review”).
 
 A card shows its front and its back with some words hidden; more are hidden as you learn it. Tap a gap for a hint, tap the card to flip it, swipe to grade: ← Again · ↓ Hard · → Good · ↑ Easy. Hold a card to edit it. The FSRS algorithm (a port of py-fsrs, MIT) decides when it returns.
 

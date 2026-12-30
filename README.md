@@ -1,11 +1,12 @@
-# Flashcards for KOReader
+# Simple Flashcards for KOReader
 
-Learn anything by heart with spaced repetition, right in KOReader.
+Simple flashcards on your e-reader: make cards from any highlight, learn texts by heart
+with gaps that grow as you learn, review with a flip and a swipe. Offline, any language.
 
 - **Add:** select text in any book → **Add to flashcards**. You get a card with a front
   (the question; the book and chapter to start with) and a back (what you selected).
-- **Review:** Menu → Tools → Flashcards, or a gesture (Gesture manager → General →
-  *Flashcards: review*).
+- **Review:** Menu → Tools → Simple Flashcards, or a gesture (Gesture manager → General →
+  *Simple Flashcards: review*).
   - Some words of the back are hidden on the front; more are hidden as you learn it.
     Tap a gap for its first letter, tap again for the word.
   - Tap the card to flip it, then swipe: ← Again · ↓ Hard · → Good · ↑ Easy.
@@ -20,8 +21,8 @@ Learn anything by heart with spaced repetition, right in KOReader.
 
 ## Install
 
-Download `flashcards.koplugin.zip` from the [Releases](https://github.com/JebinMatthew25/flashcards.koplugin/releases),
-unzip it into `koreader/plugins/` (so you get `koreader/plugins/flashcards.koplugin/`), and restart
+Download `simpleflashcards.koplugin.zip` from the [Releases](https://github.com/JebinMatthew25/simpleflashcards.koplugin/releases),
+unzip it into `koreader/plugins/` (so you get `koreader/plugins/simpleflashcards.koplugin/`), and restart
 KOReader. It works on any device KOReader runs on (Kindle, Kobo, Android, …).
 
 Updates: with the [AppStore](https://github.com/omer-faruq/appstore.koplugin) plugin,
@@ -38,7 +39,7 @@ Cards from the Verse Cards plugin are moved over the first time, into the deck
 
 ## For other plugins
 
-Flashcards is generic; another plugin can feed it cards (Bible Companion does):
+Simple Flashcards is generic; another plugin can feed it cards (Bible Companion does):
 
 ```lua
 -- add cards from anywhere

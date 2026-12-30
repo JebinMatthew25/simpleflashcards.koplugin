@@ -1,6 +1,6 @@
 local _ = require("gettext")
 return {
-    fullname = _("Flashcards"),
-    description = _([[Learn anything with spaced repetition: cards from your books, gaps that grow as you learn, flip, swipe to grade. Other plugins can add cards.]]),
+    fullname = _("Simple Flashcards"),
+    description = _([[Simple flashcards on your e-reader: cards from any highlight, gaps that grow as you learn a text by heart, flip and swipe to grade, FSRS scheduling. Other plugins can add cards.]]),
     version = "1.2",
 }
