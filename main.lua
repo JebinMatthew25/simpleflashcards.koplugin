@@ -56,6 +56,7 @@ function Flashcards:init()
         category = "none", event = "SimpleFlashcardsBrowse", title = _("Simple Flashcards: my cards"), general = true,
     })
     Sync.registerActions()
+    Page.passMenuActions(self.ui) -- (our actions from SimpleUI's Launcher in the drop-down)
     self.ui.menu:registerToMainMenu(self)
     UIManager:nextTick(function() self:registerQuickActions() end)
     if self.ui.highlight then
@@ -317,6 +318,7 @@ function Flashcards:browse(deck, search)
     for _i, name in ipairs(store:deckNames()) do decks[#decks + 1] = { id = name, text = name } end
     if self.browse_menu then UIManager:close(self.browse_menu) end
     self.browse_menu = Page:new{
+        ui = self.ui,
         title = _("My cards") .. "  ·  " .. #cards,
         search = search, on_search = function(q) self:refreshBrowse(deck, q) end,
         actions = { { text = due > 0 and T(_("Review %1"), due) or _("Practice"), callback = function()

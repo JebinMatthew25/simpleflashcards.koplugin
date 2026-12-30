@@ -43,6 +43,7 @@ local Screen = Device.screen
 
 local Cloze = require("flashcards_cloze")
 local Store = require("flashcards_store")
+local Page = require("flashcards_page")
 local FSRS = require("flashcards_fsrs")
 
 local LEARN_AHEAD = 20 * 60
@@ -123,6 +124,7 @@ local ReviewScreen = InputContainer:extend{
 }
 
 function ReviewScreen:init()
+    Page.passActions(self, self.plugin.ui) -- (a gesture or the Launcher during a review)
     self.dimen = Geom:new{ x = 0, y = 0, w = Screen:getWidth(), h = Screen:getHeight() }
     if Device:hasKeys() then
         self.key_events.Close = { { Device.input.group.Back } }

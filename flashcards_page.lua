@@ -13,9 +13,13 @@ arrows). The same file is in each of the plugins, so each works on its own.
         more_chips = { { chips = …, chip = …, on_chip = … }, … },   -- more rows (optional)
         -- a chip { …, always = true } answers a tap even when selected (a "‹ back" chip)
         on_back = function() end,  -- the Back key: this instead of closing the page (optional)
+        ui = plugin.ui,            -- our actions sent while the page is on top go on to it
         items = { { text, mandatory, bold, dim, callback }, … },   -- as Menu items
         expanded = false,                                           -- several lines per item
     }
+
+    Page.passActions(widget, ui): the same for any other window of ours.
+    Page.passMenuActions(ui): the same for KOReader's menu (call once, at start).
 --]]--
 
 local Blitbuffer = require("ffi/blitbuffer")
@@ -69,13 +73,55 @@ local function chip(text, selected, callback, icon)
     return tappable(frame, size.w, size.h, callback)
 end
 
+-- Actions (a gesture, SimpleUI's Launcher) go to the window on top. With one of ours
+-- there, our plugins' actions go on to the reader or file browser below, where the
+-- plugins are. (SyncMyData itself is broadcast: it reaches them anyway.)
+local OUR_ACTIONS = { "^onChristianSongs", "^onSimpleFlashcards", "^onBibleCompanion", "^onSyncMyDataNow$" }
+local function passActions(widget, ui, before)
+    if widget._passes_our_actions then return end
+    widget._passes_our_actions = true
+    local handle = widget.handleEvent
+    widget.handleEvent = function(self, event)
+        if handle(self, event) then return true end
+        if ui and type(event.handler) == "string" then
+            for _i, p in ipairs(OUR_ACTIONS) do
+                if event.handler:match(p) then
+                    if before then before() end
+                    return ui:handleEvent(event)
+                end
+            end
+        end
+    end
+end
+
+-- The same for KOReader's menu (the top drop-down, where SimpleUI's Launcher opens):
+-- it closes, and the action goes on. Each plugin calls this; the menu is hooked once.
+local function passMenuActions(ui)
+    local menu = ui and ui.menu
+    if not (menu and menu.onShowMenu) or menu._passes_our_actions then return end
+    menu._passes_our_actions = true
+    local show = menu.onShowMenu
+    menu.onShowMenu = function(m, ...)
+        local result = show(m, ...)
+        if m.menu_container then
+            passActions(m.menu_container, ui, function()
+                if m.onCloseReaderMenu then m:onCloseReaderMenu() elseif m.onCloseFileManagerMenu then m:onCloseFileManagerMenu() end
+            end)
+        end
+        return result
+    end
+end
+
 local Page = InputContainer:extend{
     title = nil, search = nil, on_search = nil,
     actions = nil, chips = nil, chip = nil, on_chip = nil, chips_right = nil, more_chips = nil, on_back = nil,
-    items = nil, expanded = false,
+    items = nil, expanded = false, ui = nil,
 }
+Page.passActions = passActions
+Page.passMenuActions = passMenuActions
 
 function Page:init()
+    passActions(self, self.ui)
     local sw, sh = Screen:getWidth(), Screen:getHeight()
     self.dimen = Geom:new{ x = 0, y = 0, w = sw, h = sh }
     self.covers_fullscreen = true
