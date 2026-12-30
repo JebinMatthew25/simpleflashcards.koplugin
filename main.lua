@@ -10,9 +10,9 @@ For other plugins (Bible Companion uses this):
     cards itself and calls  add({ spec, ... })  (a spec is what Store:add takes);
   * a card made by a plugin (card.source.plugin) shows that plugin's
     plugin:flashcardActions(card, close)  buttons in its menu (e.g. "Open in Bible");
-  * self.ui.flashcards:addCards(specs) adds cards from anywhere.
+  * self.ui.simpleflashcards:addCards(specs) adds cards from anywhere.
 
-Data: koreader/settings/flashcards/ (decks/*.lua, stats.lua). See flashcards_store.lua.
+Data: koreader/settings/simpleflashcards/ (decks/*.lua, stats.lua). See flashcards_store.lua.
 --]]--
 
 local ButtonDialog = require("ui/widget/buttondialog")
@@ -38,17 +38,20 @@ local ReviewScreen = require("flashcards_review")
 local Store = require("flashcards_store")
 
 local Flashcards = WidgetContainer:extend{
-    name = "flashcards",
+    name = "simpleflashcards",
     is_doc_only = false,
 }
 
 function Flashcards:init()
-    self.dir = DataStorage:getSettingsDir() .. "/flashcards"
-    Dispatcher:registerAction("flashcards_review", {
-        category = "none", event = "FlashcardsReview", title = _("Simple Flashcards: review"), general = true,
+    self.dir = DataStorage:getSettingsDir() .. "/simpleflashcards"
+    -- the cards of the plugin's earlier name, Flashcards, move here once
+    local old = DataStorage:getSettingsDir() .. "/flashcards"
+    if lfs.attributes(old, "mode") == "directory" and lfs.attributes(self.dir, "mode") == nil then os.rename(old, self.dir) end
+    Dispatcher:registerAction("simpleflashcards_review", {
+        category = "none", event = "SimpleFlashcardsReview", title = _("Simple Flashcards: review"), general = true,
     })
-    Dispatcher:registerAction("flashcards_browse", {
-        category = "none", event = "FlashcardsBrowse", title = _("Simple Flashcards: my cards"), general = true,
+    Dispatcher:registerAction("simpleflashcards_browse", {
+        category = "none", event = "SimpleFlashcardsBrowse", title = _("Simple Flashcards: my cards"), general = true,
     })
     self.ui.menu:registerToMainMenu(self)
     UIManager:nextTick(function() self:registerQuickActions() end)
@@ -67,20 +70,20 @@ function Flashcards:registerQuickActions()
     local icons = "resources/icons/mdlight/"
     local function due() return #self:getStore():queue() end
     QA.register{
-        id = "flashcards_review", label = _("Review"), icon = icons .. "book.opened.svg", kind = "dialog",
+        id = "simpleflashcards_review", label = _("Review"), icon = icons .. "book.opened.svg", kind = "dialog",
         get_label = function() local n = due(); return n > 0 and T(_("Review %1"), n) or _("Done ✓") end,
         get_icon = function() return icons .. (due() > 0 and "book.opened.svg" or "check.svg") end,
         is_active = function() return due() > 0 end,
         execute = function() self:review() end,
     }
     QA.register{
-        id = "flashcards_cards", label = _("My cards"), icon = icons .. "bookmark.svg", kind = "dialog",
+        id = "simpleflashcards_cards", label = _("My cards"), icon = icons .. "bookmark.svg", kind = "dialog",
         execute = function() self:browse() end,
     }
 end
 
-function Flashcards:onFlashcardsReview() self:review(); return true end
-function Flashcards:onFlashcardsBrowse() self:browse(); return true end
+function Flashcards:onSimpleFlashcardsReview() self:review(); return true end
+function Flashcards:onSimpleFlashcardsBrowse() self:browse(); return true end
 
 -- ---------------------------------------------------------------- storage
 
@@ -117,7 +120,7 @@ function Flashcards:addCards(specs)
 end
 
 -- SimpleUI (if installed) can show the cards you are learning as its Quote of the Day:
--- choose the file "flashcards.lua" in its quote settings.
+-- choose the file "simpleflashcards.lua" in its quote settings.
 function Flashcards:writeQuotes()
     local sui = DataStorage:getSettingsDir() .. "/simpleui"
     if lfs.attributes(sui, "mode") ~= "directory" then return end
@@ -126,11 +129,12 @@ function Flashcards:writeQuotes()
     for _i, c in ipairs(self:getStore():cards()) do
         if not Store.is_new(c) and c.back and c.back ~= "" then quotes[#quotes + 1] = { q = c.back, a = c.front } end
     end
-    local path = sui .. "/sui_quotes/flashcards.lua"
+    os.remove(sui .. "/sui_quotes/flashcards.lua") -- (the earlier name)
+    local path = sui .. "/sui_quotes/simpleflashcards.lua"
     if #quotes == 0 then os.remove(path) return end
     local f = io.open(path, "w")
     if f then
-        f:write("-- Written by Flashcards: the cards you are learning.\nreturn ", Store.serialize(quotes), "\n")
+        f:write("-- Written by Simple Flashcards: the cards you are learning.\nreturn ", Store.serialize(quotes), "\n")
         f:close()
     end
 end
@@ -257,7 +261,7 @@ end
 -- Expanded) and the deck as chips, then every card, newest first.
 function Flashcards:browse(deck, search)
     local store = self:getStore()
-    local view = G_reader_settings:readSetting("flashcards_cards_view") or "list"
+    local view = G_reader_settings:readSetting("simpleflashcards_cards_view") or "list"
     local now = os.time()
     local s = store:scheduler()
     local cards = {}
@@ -295,7 +299,7 @@ function Flashcards:browse(deck, search)
             UIManager:close(self.browse_menu); self.browse_menu = nil; self:review(deck)
         end } },
         chips = { { id = "list", text = _("List") }, { id = "expanded", text = _("Expanded") } }, chip = view,
-        on_chip = function(id) G_reader_settings:saveSetting("flashcards_cards_view", id); reopen() end,
+        on_chip = function(id) G_reader_settings:saveSetting("simpleflashcards_cards_view", id); reopen() end,
         more_chips = #decks > 2 and { { chips = decks, chip = deck or "",
             on_chip = function(id) self:refreshBrowse(id ~= "" and id or nil, search) end } } or nil,
         items = items, expanded = view == "expanded",
@@ -311,7 +315,7 @@ end
 -- ---------------------------------------------------------------- menu
 
 function Flashcards:addToMainMenu(menu_items)
-    menu_items.flashcards = {
+    menu_items.simpleflashcards = {
         text = _("Simple Flashcards"),
         sorting_hint = "tools",
         sub_item_table_func = function()

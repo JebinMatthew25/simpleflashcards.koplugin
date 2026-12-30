@@ -21,8 +21,8 @@ with gaps that grow as you learn, review with a flip and a swipe. Offline, any l
 
 ## Install
 
-Download `flashcards.koplugin.zip` from the [Releases](https://github.com/JebinMatthew25/simpleflashcards.koplugin/releases),
-unzip it into `koreader/plugins/` (so you get `koreader/plugins/flashcards.koplugin/`; keep that folder name, the other plugins find it by it), and restart
+Download `simpleflashcards.koplugin.zip` from the [Releases](https://github.com/JebinMatthew25/simpleflashcards.koplugin/releases),
+unzip it into `koreader/plugins/` (so you get `koreader/plugins/simpleflashcards.koplugin/`; keep that folder name, other plugins find it by it), and restart
 KOReader. It works on any device KOReader runs on (Kindle, Kobo, Android, …).
 
 Updates: with the [AppStore](https://github.com/omer-faruq/appstore.koplugin) plugin,
@@ -30,7 +30,7 @@ which finds this plugin on GitHub and offers each new release.
 
 ## Data
 
-`koreader/settings/flashcards/`:
+`koreader/settings/simpleflashcards/` (moved there from `settings/flashcards/` of earlier versions):
 - `decks/<deck>.lua`: one file per deck, with its cards and their progress;
 - `stats.lua`: the days you studied (your streak) and settings.
 
@@ -43,7 +43,7 @@ Simple Flashcards is generic; another plugin can feed it cards (Bible Companion 
 
 ```lua
 -- add cards from anywhere
-self.ui.flashcards:addCards({ { deck = "French", front = "the house", back = "la maison", gaps = false } })
+self.ui.simpleflashcards:addCards({ { deck = "French", front = "the house", back = "la maison", gaps = false } })
 
 -- make the cards yourself when "Add to flashcards" is tapped in your kind of book:
 -- return true when you handled it, false to let Flashcards make a plain card

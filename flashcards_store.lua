@@ -1,7 +1,7 @@
 --[[--
 Flashcards storage and scheduling: decks of cards, the daily queue, the study streak.
 
-Files (in dir, normally koreader/settings/flashcards/):
+Files (in dir, normally koreader/settings/simpleflashcards/):
     decks/<deck>.lua   one deck: { name = "Bible verses", cards = { card, ... } }
     stats.lua          { days = { ["2026-12-29"] = { reviews, new } }, settings = { ... } }
 
