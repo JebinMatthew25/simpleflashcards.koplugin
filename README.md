@@ -17,6 +17,13 @@ Learn anything by heart with spaced repetition, right in KOReader.
 - The [FSRS](https://github.com/open-spaced-repetition/py-fsrs) algorithm decides when
   a card comes back. New cards per day can be set in the menu.
 
+
+## Install
+
+Download `flashcards.koplugin-<version>.zip` from the [Releases](https://github.com/JebinMatthew25/flashcards-koreader/releases),
+unzip it into `koreader/plugins/` (so you get `koreader/plugins/flashcards.koplugin/`), and restart
+KOReader. It works on any device KOReader runs on (Kindle, Kobo, Android, …).
+
 ## Data
 
 `koreader/settings/flashcards/`:

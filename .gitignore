@@ -1,0 +1,5 @@
+# Bibles and packages are never part of the repository
+*.epub
+*.zip
+*.bundle
+*.json
