@@ -60,6 +60,15 @@ check(Cloze.make(verse, 0, rnd).hidden == 0, "a card without gaps hides nothing 
 check(table.concat(Cloze.letters("ஜீவனை"), "|") == "ஜீ|வ|னை", "Tamil letters keep vowel signs")
 check(Store.span(600) == "10 min" and Store.span(3 * 86400) == "3 days", "spans")
 
+-- practice: every card once, shuffled, nothing written
+local before = io.open(dir .. "/stats.lua"):read("*a")
+local round, seen = s2:practice(), {}
+for _i, c in ipairs(round) do seen[c.id] = true end
+local n = 0; for _k in pairs(seen) do n = n + 1 end
+check(#round == #s2:cards() and n == #round, "practice: every card once", #round)
+check(#s2:practice("Bible verses") == #s2:cards("Bible verses"), "practice: one deck")
+check(io.open(dir .. "/stats.lua"):read("*a") == before, "practice saves nothing")
+
 os.execute("rm -rf '" .. dir .. "'")
 print(string.format("%d checks, %s", checks, failures == 0 and "all passed" or (failures .. " failed")))
 os.exit(failures == 0 and 0 or 1)

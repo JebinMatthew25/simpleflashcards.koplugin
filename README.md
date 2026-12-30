@@ -12,7 +12,11 @@ with gaps that grow as you learn, review with a flip and a swipe. Offline, any l
   - Tap the card to flip it, then swipe: ← Again · ↓ Hard · → Good · ↑ Easy.
   - Hold a card to edit it, turn its gaps off (a plain question/answer card), start
     it over or delete it.
-- **My cards**, a page of its own: the search box and **Review** at the top, the view
+- **Practice:** all the cards (or one deck) in random order, Again or Got it, when you
+  want to test yourself beyond today's review. Nothing is saved: when cards come back
+  and your streak stay as they are. On the finished screen, in My cards when nothing is
+  due, or in the menu.
+- **My cards**, a page of its own: the search box and **Review** (or **Practice**) at the top, the view
   (List, Expanded) and the deck as chips, every card newest first. Tap one
   to edit it.
 - The [FSRS](https://github.com/open-spaced-repetition/py-fsrs) algorithm decides when

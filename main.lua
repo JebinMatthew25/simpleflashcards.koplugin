@@ -246,6 +246,11 @@ function Flashcards:review(deck)
     UIManager:show(ReviewScreen:new{ plugin = self, deck = deck })
 end
 
+-- every card in random order, nothing saved
+function Flashcards:practice(deck)
+    UIManager:show(ReviewScreen:new{ plugin = self, deck = deck, practice = true })
+end
+
 -- My cards, a page of its own: search and the review at the top, the view (List,
 -- Expanded) and the deck as chips, then every card, newest first.
 function Flashcards:browse(deck, search)
@@ -284,8 +289,9 @@ function Flashcards:browse(deck, search)
     self.browse_menu = Page:new{
         title = _("My cards") .. "  ·  " .. #cards,
         search = search, on_search = function(q) self:refreshBrowse(deck, q) end,
-        actions = { { text = due > 0 and T(_("Review %1"), due) or _("Reviewed ✓"), callback = function()
-            UIManager:close(self.browse_menu); self.browse_menu = nil; self:review(deck)
+        actions = { { text = due > 0 and T(_("Review %1"), due) or _("Practice"), callback = function()
+            UIManager:close(self.browse_menu); self.browse_menu = nil
+            if due > 0 then self:review(deck) else self:practice(deck) end
         end } },
         chips = { { id = "list", text = _("List") }, { id = "expanded", text = _("Expanded") } }, chip = view,
         on_chip = function(id) G_reader_settings:saveSetting("simpleflashcards_cards_view", id); reopen() end,
@@ -318,6 +324,11 @@ function Flashcards:addToMainMenu(menu_items)
                     callback = function() self:review(name) end }
             end
             items[#items].separator = true
+            local practice = { { text = _("All decks"), callback = function() self:practice() end } }
+            for _i, name in ipairs(store:deckNames()) do
+                practice[#practice + 1] = { text = name, callback = function() self:practice(name) end }
+            end
+            items[#items + 1] = { text = _("Practice (nothing saved)"), sub_item_table = practice }
             items[#items + 1] = { text = T(_("My cards (%1)"), st.total), callback = function() self:browse() end, separator = true }
             items[#items + 1] = {
                 text_func = function() return T(_("New cards per day: %1"), self:getStore():newPerDay()) end,
@@ -342,7 +353,7 @@ function Flashcards:addToMainMenu(menu_items)
 
 Select text in any book and choose “Add to flashcards”. Review on a gesture (Gesture manager → General → “Simple Flashcards: review”).
 
-A card shows its front and its back with some words hidden; more are hidden as you learn it. Tap a gap for a hint, tap the card to flip it, swipe to grade: ← Again · ↓ Hard · → Good · ↑ Easy. Hold a card to edit it. The FSRS algorithm (a port of py-fsrs, MIT) decides when it returns.
+A card shows its front and its back with some words hidden; more are hidden as you learn it. Tap a gap for a hint, tap the card to flip it, swipe to grade: ← Again · ↓ Hard · → Good · ↑ Easy. Hold a card to edit it. Practice goes through all the cards without changing when they come back. The FSRS algorithm (a port of py-fsrs, MIT) decides when it returns.
 
 Today: %2 reviewed · streak %3 days · %4 cards (%5 well known).]]),
                         self.version or "?", st.today, st.streak, st.total, st.known) })

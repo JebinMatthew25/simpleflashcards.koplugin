@@ -8,6 +8,9 @@ The review screen: one card at a time.
             swipe ← Again · ↓ Hard · → Good · ↑ Easy, or tap a button below
     hold    the card's menu: edit it, and what the plugin that made it offers
 
+practice = true: every card in random order, graded Again (it comes back at the end
+of the round) or Got it; nothing is saved, the schedule and the streak stay as they are.
+
 The back is laid out word by word (each word its own text widget), so a gap can be
 tapped and recalled words can be bold. The text shrinks to fit long answers.
 --]]--
@@ -131,6 +134,7 @@ function ReviewScreen:init()
     }
     self.store = self.plugin:getStore()
     self.done = 0
+    if self.practice then self.round, self.missed = self.store:practice(self.deck), {} end
     self:nextCard()
 end
 
@@ -139,6 +143,7 @@ function ReviewScreen:cardDimen()
 end
 
 function ReviewScreen:pickCard()
+    if self.practice then return self.round[1], #self.round end
     local q = self.store:queue(self.deck)
     if #q == 0 then q = self.store:queue(self.deck, LEARN_AHEAD) end
     if #q == 0 then return nil, 0 end
@@ -195,6 +200,7 @@ function ReviewScreen:subtitle()
         local total = self.done + self.left
         parts[#parts + 1] = T(_("%1 of %2"), self.done + 1, total)
     end
+    if self.practice then return table.concat(parts, " · ") end
     local s = self.store:streak()
     if s > 0 then parts[#parts + 1] = T(_("%1-day streak"), s) end
     return table.concat(parts, " · ")
@@ -251,7 +257,7 @@ function ReviewScreen:cardContent(inner_w, inner_h)
         front = (not self.card.gaps) and _("Think of the answer · tap the card to flip")
             or self.level == 3 and _("Say it from memory · tap the card to flip")
             or _("Tap a gap for a hint · tap the card to flip"),
-        back = _("Swipe ← Again · ↓ Hard · → Good · ↑ Easy"),
+        back = self.practice and _("Swipe ← Again · → Got it") or _("Swipe ← Again · ↓ Hard · → Good · ↑ Easy"),
     })[self.side]
     local foot = TextBoxWidget:new{
         text = foot_text, face = Font:getFace("cfont", 15), fgcolor = GRAY, width = inner_w, alignment = "center",
@@ -280,7 +286,10 @@ function ReviewScreen:cardContent(inner_w, inner_h)
 end
 
 function ReviewScreen:buttons()
-    if self.side == "back" then
+    if self.side == "back" and self.practice then
+        return { { { id = "grade1", text = _("Again"), callback = function() self:grade(FSRS.AGAIN) end },
+            { id = "grade3", text = _("Got it"), callback = function() self:grade(FSRS.GOOD) end } } }
+    elseif self.side == "back" then
         local p = self.store:preview(self.card)
         local function b(label, r)
             return { id = "grade" .. r, text = label .. " · " .. Store.span(p[r]), callback = function() self:grade(r) end }
@@ -298,7 +307,8 @@ function ReviewScreen:layout(card_builder, buttons, ratio)
     local w, h = self.dimen.w, self.dimen.h
     local pad = Size.padding.large
     local titlebar = TitleBar:new{
-        width = w, title = self.deck or _("Flashcards"), subtitle = self:subtitle(),
+        width = w, title = self.practice and T(_("Practice · %1"), self.deck or _("all decks")) or self.deck or _("Flashcards"),
+        subtitle = self:subtitle(),
         with_bottom_line = false,
         close_callback = function() self:onClose() end,
         show_parent = self,
@@ -398,7 +408,8 @@ end
 
 function ReviewScreen:onSwipeCard(_, ges)
     if self.side ~= "back" or self.flipping then return true end
-    local rating = ({ west = FSRS.AGAIN, south = FSRS.HARD, east = FSRS.GOOD, north = FSRS.EASY })[ges.direction]
+    local rating = self.practice and ({ west = FSRS.AGAIN, east = FSRS.GOOD })[ges.direction]
+        or not self.practice and ({ west = FSRS.AGAIN, south = FSRS.HARD, east = FSRS.GOOD, north = FSRS.EASY })[ges.direction]
     if rating then self:grade(rating) end
     return true
 end
@@ -407,7 +418,10 @@ function ReviewScreen:onHoldCard()
     if self.card and not self.flipping then
         self.plugin:cardMenu(self.card, function(changed)
             if changed == "leave" then return UIManager:close(self) end
-            if changed == "removed" then return self:nextCard() end
+            if changed == "removed" then
+                if self.practice then table.remove(self.round, 1) end
+                return self:nextCard()
+            end
             self:makeCloze()
             self:render()
         end)
@@ -416,8 +430,19 @@ function ReviewScreen:onHoldCard()
 end
 
 function ReviewScreen:grade(rating)
-    self.store:grade(self.card, rating)
-    self.done = self.done + 1
+    if self.practice then
+        -- Again: the card waits at the end of the round (counted wrong once)
+        table.remove(self.round, 1)
+        if rating == FSRS.AGAIN then
+            self.missed[self.card.id] = true
+            self.round[#self.round + 1] = self.card
+        else
+            self.done = self.done + 1
+        end
+    else
+        self.store:grade(self.card, rating)
+        self.done = self.done + 1
+    end
     self:nextCard()
 end
 
@@ -444,8 +469,35 @@ local function calendar(store, cell)
     return grid
 end
 
+-- the end of a practice round: how many were right the first time
+function ReviewScreen:showPracticeDone()
+    local missed = 0
+    for _k in pairs(self.missed) do missed = missed + 1 end
+    self.side = "done"
+    self:layout(function(iw)
+        return VerticalGroup:new{
+            align = "center",
+            TextWidget:new{ text = self.done == 0 and _("No cards yet") or _("Practice done"), face = Font:getFace("tfont", 30), bold = true },
+            VerticalSpan:new{ width = Size.padding.large * 2 },
+            TextBoxWidget:new{ text = self.done == 0 and _("In any book, select some text and choose “Add to flashcards” in the popup.")
+                or T(_("%1 of %2 right the first time.\n\nPractice doesn't change when cards come back."), self.done - missed, self.done),
+                face = Font:getFace("cfont", 20), width = iw, alignment = "center" },
+        }
+    end, { { { id = "close", text = _("Close"), callback = function() self:onClose() end },
+        self.done > 0 and { id = "again", text = _("Practice again"), callback = function() self:restart(true) end } or nil } })
+    UIManager:setDirty(self, function() return "ui", self.dimen end)
+end
+
+-- start over on this screen: a practice round (practice = true) or the review
+function ReviewScreen:restart(practice)
+    self.practice, self.done, self.card = practice, 0, nil
+    self.round, self.missed = practice and self.store:practice(self.deck) or nil, {}
+    self:nextCard()
+end
+
 function ReviewScreen:showDone()
     self.card, self.word_boxes = nil, nil
+    if self.practice then return self:showPracticeDone() end
     local s = self.store:stats(self.deck)
     local lines = {}
     if s.total == 0 then
@@ -475,7 +527,8 @@ function ReviewScreen:showDone()
                 face = Font:getFace("cfont", 16), fgcolor = GRAY })
         end
         return group
-    end, { { { id = "close", text = _("Close"), callback = function() self:onClose() end } } })
+    end, { { { id = "close", text = _("Close"), callback = function() self:onClose() end },
+        s.total > 0 and { id = "practice", text = _("Practice"), callback = function() self:restart(true) end } or nil } })
     UIManager:setDirty(self, function() return "ui", self.dimen end)
 end
 

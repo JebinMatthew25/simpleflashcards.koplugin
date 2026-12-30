@@ -284,6 +284,17 @@ function M:queue(deck, ahead)
     return q
 end
 
+-- practice: every card (of one deck when given) in random order; nothing is saved
+function M:practice(deck)
+    local list = {}
+    for _, c in ipairs(self:cards(deck)) do list[#list + 1] = c end
+    for i = #list, 2, -1 do
+        local j = self.random and math.floor(self.random() * i) + 1 or math.random(i)
+        list[i], list[j] = list[j], list[i]
+    end
+    return list
+end
+
 -- when the next learning card comes back (within a day), or nil
 function M:nextLearningDue(deck)
     local now, soonest = self.clock(), nil
